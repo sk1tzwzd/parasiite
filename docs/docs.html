@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PARASIITE Docs — full guide</title>
+<meta name="description" content="PARASIITE documentation: install, configure, scan, exploit with proof, loot, crack, report.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      PARASIITE
+    </a>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="index.html#capabilities">Capabilities</a>
+      <a href="index.html#exploits">Exploits</a>
+      <a href="docs.html">Docs</a>
+    </nav>
+    <span class="sp"></span>
+    <a class="btn" href="https://github.com/sk1tzwzd/parasiite" target="_blank" rel="noopener">★ GitHub</a>
+  </div>
+</header>
+
+<div class="wrap docs">
+  <aside class="toc">
+    <b>Guide</b>
+    <a href="#overview">Overview</a>
+    <a href="#requirements">Requirements</a>
+    <a href="#install">Install</a>
+    <a href="#configure">Configure</a>
+    <a href="#first-run">First run</a>
+    <a href="#scans">Scanners</a>
+    <a href="#targets">Targets &amp; monitoring</a>
+    <a href="#campaigns">Exploit campaigns</a>
+    <a href="#exploits">Exploits &amp; connectors</a>
+    <a href="#hunts">Hunts &amp; discovery</a>
+    <a href="#loot">Loot, credentials &amp; dumps</a>
+    <a href="#cracking">Hash cracking</a>
+    <a href="#wallets">Wallets</a>
+    <a href="#reports">Reports &amp; digests</a>
+    <a href="#ai">AI engine (optional)</a>
+    <a href="#maintenance">Upgrades &amp; backups</a>
+    <a href="#security">Security &amp; safeguards</a>
+    <a href="#troubleshooting">Troubleshooting</a>
+    <a href="#faq">FAQ</a>
+  </aside>
+
+  <main class="doc">
+    <p class="eyebrow">Documentation</p>
+    <h1 style="font-size:38px">Full usage guide</h1>
+    <p class="tagline">Everything PARASIITE can do and how to use it — from a fresh server to proven exploits, loot and reports. <strong>Authorized security testing only.</strong></p>
+
+    <h2 id="overview">Overview</h2>
+    <p>PARASIITE is a self-hosted offensive security console. One Docker Compose stack gives you:</p>
+    <ul>
+      <li><strong>Scanners</strong> — eight deterministic scan types that gather source evidence for every finding.</li>
+      <li><strong>Certified connectors</strong> — 25 exploit connectors that prepare, approve, run and <em>prove</em> access, returning a typed access proof bound to the exact plan.</li>
+      <li><strong>Exploit modules</strong> — 34 nonce-verified modules across web apps, services, data stores, AI infrastructure and secrets.</li>
+      <li><strong>Hunts</strong> — dork presets, a passive asset index, <code>.git</code> recovery, exposed backup grabs, paste / code-leak / dark-web sweeps.</li>
+      <li><strong>Loot</strong> — an encrypted vault, a normalised credential inventory, SQL and multi-engine dumps, hash cracking, wallet derivation and read-only balances.</li>
+      <li><strong>Operations</strong> — reports, share links, daily digests, scheduled auto-hunts and an optional AI engine (bring your own key).</li>
+    </ul>
+    <p>The console lives at <code>/app</code>. The public landing page is <code>/</code>, the built-in product guide is <code>/docs</code>, and the exploit reference is <code>/docs/exploits</code>.</p>
+
+    <h2 id="requirements">Requirements</h2>
+    <ul>
+      <li>A Linux server (Ubuntu 22.04/24.04 or Debian 12 tested) — 2 vCPU, 4 GB RAM, 40 GB disk recommended.</li>
+      <li>Docker Engine with the Compose v2 plugin. The installer adds Docker if it is missing.</li>
+      <li>Ports <code>80</code> and <code>443</code> free if you want the bundled Caddy proxy. Optionally <code>4444</code> and <code>4445</code> for reverse-shell callbacks.</li>
+      <li>A domain pointed at the server (optional — without one the console is served on <code>http://&lt;server-ip&gt;</code>).</li>
+    </ul>
+
+    <h2 id="install">Install</h2>
+    <h3>One command (recommended)</h3>
+<pre><code>curl -fsSL https://github.com/sk1tzwzd/parasiite/releases/latest/download/install.sh | sudo bash</code></pre>
+    <p>The installer:</p>
+    <ol>
+      <li>installs Docker if needed;</li>
+      <li>downloads the compose stack into <code>/opt/parasiite</code>;</li>
+      <li>asks for a domain (optional) and an AI key (optional), then writes <code>/opt/parasiite/.env</code> with generated secrets;</li>
+      <li>pulls the prebuilt images and starts the stack behind Caddy;</li>
+      <li>prints the console URL, admin email and admin password.</li>
+    </ol>
+    <p>Re-running the installer is safe: an existing <code>.env</code> and the data volume are kept.</p>
+    <p>Non-interactive install:</p>
+<pre><code>PARASIITE_DOMAIN=hack.example.com ANTHROPIC_API_KEY=sk-... \
+  bash install.sh</code></pre>
+
+    <h3>Manual install</h3>
+<pre><code>git clone https://github.com/sk1tzwzd/parasiite.git &amp;&amp; cd parasiite
+cp .env.example .env      # fill in the values below
+docker compose pull &amp;&amp; docker compose up -d</code></pre>
+
+    <h3>Build from source</h3>
+<pre><code>docker compose -f docker-compose.prod.yml up -d --build</code></pre>
+
+    <h2 id="configure">Configure</h2>
+    <p>All configuration lives in <code>/opt/parasiite/.env</code>. After editing it, apply with <code>docker compose up -d</code> from <code>/opt/parasiite</code>.</p>
+    <div class="tbl-wrap"><table>
+      <tr><th>Variable</th><th>Required</th><th>Purpose</th></tr>
+      <tr><td><code>AUTH_SECRET</code></td><td>yes</td><td>Signs session cookies. Generated by the installer. Changing it signs everyone out.</td></tr>
+      <tr><td><code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code></td><td>yes</td><td>First admin account, created on first boot. Change the password in Settings later.</td></tr>
+      <tr><td><code>PARASIITE_VAULT_KEY</code></td><td>yes</td><td>32 random bytes, base64. Encrypts campaign credentials, access artifacts and loot. <strong>Keep a copy</strong> — without it the vault cannot be decrypted.</td></tr>
+      <tr><td><code>SCANNER_TOOLS_TOKEN</code></td><td>yes</td><td>Shared credential between the app, the scanner sidecar and the cracker. Generated.</td></tr>
+      <tr><td><code>PARASIITE_DOMAIN</code></td><td>no</td><td>Domain for automatic HTTPS via Caddy. Blank serves <code>http://&lt;server-ip&gt;</code> on port 80.</td></tr>
+      <tr><td><code>NEXT_PUBLIC_SITE_URL</code></td><td>no</td><td>Public URL of the console, used in share links and reports.</td></tr>
+      <tr><td><code>PUBLIC_BASE_URL</code></td><td>no</td><td>Public URL targets use to call back (reverse shells, exfil callbacks).</td></tr>
+      <tr><td><code>SCANNER_CALLBACK_HOST</code></td><td>no</td><td>Host/IP targets connect back to for armed reverse shells. Set by the installer.</td></tr>
+      <tr><td><code>ANTHROPIC_API_KEY</code></td><td>no</td><td>Enables AI triage, reporting, hunt planning. Anthropic, DeepSeek or Kimi.</td></tr>
+      <tr><td><code>ANTHROPIC_BASE_URL</code></td><td>no</td><td>DeepSeek: <code>https://api.deepseek.com/anthropic</code> · Kimi: <code>https://api.moonshot.ai/anthropic</code></td></tr>
+      <tr><td><code>CLAUDE_MODEL</code></td><td>no</td><td>Model id — e.g. <code>claude-sonnet-5-5</code>, <code>deepseek-chat</code>, <code>kimi-k3.1-pro</code>.</td></tr>
+      <tr><td><code>SHODAN_API_KEY</code>, <code>NETLAS_API_KEY</code></td><td>no</td><td>Extra discovery sources for hunts. Without them hunts use search dorks + a port sweep.</td></tr>
+      <tr><td><code>RESEND_API_KEY</code>, <code>EMAIL_FROM</code></td><td>no</td><td>Email alerts and digests (Slack and Telegram are configured in the UI).</td></tr>
+      <tr><td><code>EVM_RPC_URL</code>, <code>SOLANA_RPC_URL</code></td><td>no</td><td>Read-only RPC endpoints for wallet balance lookups.</td></tr>
+      <tr><td><code>GITHUB_TOKEN</code></td><td>no</td><td>Enables GitHub code search in the code-leak sweep.</td></tr>
+    </table></div>
+    <div class="note"><strong>TLS:</strong> point your domain's A record at the server <em>before</em> the first start. Caddy obtains and renews the certificate automatically. Behind Cloudflare, use "DNS only" (grey cloud) or set the SSL mode to Full (strict).</div>
+
+    <h2 id="first-run">First run</h2>
+    <ol>
+      <li>Open <code>https://your-domain</code> and click <strong>Sign in</strong>.</li>
+      <li>Sign in with <code>ADMIN_EMAIL</code> and <code>ADMIN_PASSWORD</code> from <code>.env</code>.</li>
+      <li>Open <strong>New scan</strong>, pick a scanner tab (Website is the usual starting point) and enter a target you own or are authorized to test.</li>
+      <li>Read the findings on the scan detail page, then arm a campaign from a finding you want proven.</li>
+    </ol>
+    <p><strong>Console layout.</strong> The left navigation covers Dashboard (risk, recent scans), Scans (history + New scan), Targets (saved assets and monitoring), Alerts (new findings, risk increases, failed re-scans), Hacking (Hunts, Auto-hunts, Today, Exploit runs, Access, Loot, Secrets, Credentials, Wallets, Cracking), Reports, Team, Integrations and Settings. Admin-only screens live under <code>/app/admin</code>.</p>
+
+    <h2 id="scans">Scanners</h2>
+    <div class="tbl-wrap"><table>
+      <tr><th>Scan</th><th>Input</th><th>What it checks</th></tr>
+      <tr><td><strong>Code</strong></td><td>Source file or snippet</td><td>SQL injection, XSS, hardcoded secrets, weak crypto and hashing.</td></tr>
+      <tr><td><strong>Website</strong></td><td>URL</td><td>Headers, cookies, TLS, HTML review, active XSS/SQLi probes, safe SSTI / XXE / NoSQL / prototype canaries, API schema inventory, WordPress plugin fingerprints, Next.js surface, admin-panel probes, Nuclei + SQLMap via the sidecar. Also inventory public Firebase/Supabase metadata.</td></tr>
+      <tr><td><strong>Dependencies</strong></td><td>package.json / requirements.txt</td><td>OSV.dev CVE matching.</td></tr>
+      <tr><td><strong>Passwords</strong></td><td>List of passwords</td><td>Strength scoring + Have I Been Pwned k-anonymity.</td></tr>
+      <tr><td><strong>Network</strong></td><td>Host / IP</td><td>TCP port probes, DNS, SPF/DMARC, TLS deep check.</td></tr>
+      <tr><td><strong>Secrets</strong></td><td>Public share link</td><td>Leaked API keys, private keys and wallets in shared AI transcripts; BIP39 EVM/BTC/TRON/Solana derivation.</td></tr>
+      <tr><td><strong>AI infra</strong></td><td>Host:port or hunt</td><td>Exposed Ray, Jupyter, Ollama, Docker API, Kubernetes, registry, vLLM and more.</td></tr>
+      <tr><td><strong>Storage</strong></td><td>S3 / GCS / Azure URL</td><td>One bounded public bucket listing — no object bodies downloaded.</td></tr>
+    </table></div>
+    <p style="margin-top:14px">Every scan records its evidence, and unconfirmed checks are quarantined in reports. Deep website scans use the scanner sidecar (Nuclei + SQLMap); without <code>SCANNER_TOOLS_TOKEN</code> the sidecar refuses work.</p>
+
+    <h2 id="targets">Targets &amp; monitoring</h2>
+    <p>Every scan is attached to a <strong>Target</strong>. Mark a target as monitored, then click <strong>Check for new alerts</strong> on the Alerts page (or <strong>Re-scan now</strong>). New findings, risk increases and failed re-scans become alerts. Nothing runs on a schedule by itself — monitoring is on demand.</p>
+
+    <h2 id="campaigns">Exploit campaigns</h2>
+    <p>Certified exploitation is a deliberate, auditable workflow:</p>
+    <ol>
+      <li><strong>Prepare</strong> — choose a finding and one certified connector. PARASIITE derives the candidate target from the finding, validates authorization and public-address scope, and stores an immutable plan. Nothing is sent yet.</li>
+      <li><strong>Review</strong> — inspect the exact operation, resource, connector-operation budget, capture limit, expiry and whether raw proof is retained.</li>
+      <li><strong>Approve</strong> — approval binds the exact plan hash. Dispatch re-checks admin status, exploit enablement, authorization and scope.</li>
+      <li><strong>Inspect evidence</strong> — <code>DONE</code> means the attempt returned. Access requires a typed <code>AccessProof</code>: <code>HOST_EXECUTION</code>, <code>APP_ADMIN</code>, <code>DATA_READ</code> or <code>SERVICE_ACCESS</code>. Status-only or mismatched proofs fail closed.</li>
+      <li><strong>Use proven access</strong> — a valid <code>HOST_EXECUTION</code> proof unlocks up to five single-line follow-up commands under the same campaign (SQLI_RCE, RAY_EXEC, JUPYTER_EXEC, DOCKER_EXEC, SSH_EXEC, G4F_EXEC, MCP_PY_EXEC, WEBMIN_PAM_RCE, NEMESIIS_RCE, REACT2SHELL_RCE).</li>
+      <li><strong>Persistence (optional)</strong> — request persistence on the plan to plant one artifact (WordPress plugin and admin, SQLi webshell, reverse shell for Ray/Jupyter/Docker, visitor script) with a recorded removal operation and 7-day expiry.</li>
+    </ol>
+    <p>Auto-hunts can arm and run certified connectors automatically within a per-hunt exploit budget, with a failed-proof circuit breaker so low-yield hunts stop.</p>
+
+    <h2 id="exploits">Exploits &amp; connectors</h2>
+    <h3>Certified connectors</h3>
+    <div class="tbl-wrap"><table>
+      <tr><th>Connector</th><th>Class</th><th>Target</th><th>Proof</th></tr>
+      <tr><td><code>SQLI_RCE</code></td><td>HOST_EXECUTION</td><td>SQL injection</td><td>Fresh nonce returned with command identity output.</td></tr>
+      <tr><td><code>SQLI_DATA</code></td><td>DATA_READ</td><td>SQL injection</td><td>Actual row from the named database and table.</td></tr>
+      <tr><td><code>WORDPRESS_ADMIN</code></td><td>APP_ADMIN</td><td>WordPress</td><td>Same-session REST nonce, numeric subject, administrator role + anonymous negative control.</td></tr>
+      <tr><td><code>MYSQL_READ</code></td><td>DATA_READ</td><td>MySQL 3306</td><td>One authenticated <code>SELECT … LIMIT 1</code> returning a row.</td></tr>
+      <tr><td><code>POSTGRES_READ</code></td><td>DATA_READ</td><td>PostgreSQL 5432</td><td>One row from the first public table.</td></tr>
+      <tr><td><code>MONGO_READ</code></td><td>DATA_READ</td><td>MongoDB 27017</td><td>One document from an unauthenticated database.</td></tr>
+      <tr><td><code>REDIS_READ</code></td><td>DATA_READ</td><td>Redis 6379</td><td>PING + up to six RANDOMKEY/GET reads; a non-empty string value.</td></tr>
+      <tr><td><code>ELASTIC_READ</code></td><td>DATA_READ</td><td>Elasticsearch 9200</td><td>One document from an unsecured index.</td></tr>
+      <tr><td><code>LFI_READ</code></td><td>DATA_READ</td><td>Local file inclusion</td><td>Signature-verified file contents (64 KB cap).</td></tr>
+      <tr><td><code>RAY_EXEC</code></td><td>HOST_EXECUTION</td><td>Ray dashboard</td><td>Fresh nonce matched to returned host identity output.</td></tr>
+      <tr><td><code>JUPYTER_EXEC</code></td><td>HOST_EXECUTION</td><td>Jupyter</td><td>Fresh nonce printed through the kernel WebSocket.</td></tr>
+      <tr><td><code>DOCKER_EXEC</code></td><td>HOST_EXECUTION</td><td>Docker API</td><td>Fresh nonce + identity from one networkless AutoRemove container.</td></tr>
+      <tr><td><code>OLLAMA_HOST</code></td><td>HOST_EXECUTION</td><td>Ollama</td><td>Selected model answers a fresh nonce.</td></tr>
+      <tr><td><code>SSH_EXEC</code></td><td>HOST_EXECUTION</td><td>SSH 22</td><td>Fresh nonce and uid in one command's output; host key recorded.</td></tr>
+      <tr><td><code>PANEL_ADMIN</code></td><td>APP_ADMIN</td><td>Jenkins, Grafana, RabbitMQ, Tomcat, Solr, YARN, etcd, Consul</td><td>Authenticated identity + anonymous negative control, or the service's distinctive status payload.</td></tr>
+      <tr><td><code>G4F_EXEC</code></td><td>HOST_EXECUTION</td><td>gpt4free MCP (CVE-2026-156570)</td><td>Fresh nonce in the stdout of <code>shell_execute</code>.</td></tr>
+      <tr><td><code>MCP_PY_EXEC</code></td><td>HOST_EXECUTION</td><td>mcp-python-interpreter (CVE-2026-155815)</td><td>Fresh nonce printed by <code>run_python_code</code>.</td></tr>
+      <tr><td><code>ROLLER_OGNL_RCE</code></td><td>HOST_EXECUTION</td><td>Apache Roller (CVE-2026-134176)</td><td>Fresh nonce reflected in the installer page title.</td></tr>
+      <tr><td><code>WEBMIN_PAM_RCE</code></td><td>HOST_EXECUTION</td><td>Webmin (CVE-2026-156569)</td><td>Fresh nonce from the authenticated shell after the PAM bypass.</td></tr>
+      <tr><td><code>DAPTIN_OLRIC_CACHE</code></td><td>SERVICE_ACCESS</td><td>Daptin Olric cache (CVE-2026-156554)</td><td>Nonce key written, read back byte-exact and deleted.</td></tr>
+      <tr><td><code>NEMESIIS_RCE</code></td><td>HOST_EXECUTION</td><td>NemesIIS (CVE-2026-142748)</td><td>Nonce + machine + user written into the response by injected code.</td></tr>
+      <tr><td><code>REACT2SHELL_RCE</code></td><td>HOST_EXECUTION</td><td>React Server Components (CVE-2025-55182)</td><td>Nonce returned in the NEXT_REDIRECT error digest.</td></tr>
+      <tr><td><code>WSUS_RCE</code></td><td>HOST_EXECUTION</td><td>WSUS (CVE-2025-59287)</td><td>Nonce returned by the command spawned by the SOAP gadget.</td></tr>
+      <tr><td><code>GRAV_SSTI</code></td><td>HOST_EXECUTION</td><td>Grav CMS (CVE-2024-28116)</td><td><code>system()</code> output carrying the fresh nonce.</td></tr>
+      <tr><td><code>WPMCP</code></td><td>APP_ADMIN</td><td>WordPress AI Engine MCP (CVE-2025-11749)</td><td>Real login as the administrator created through the exposed token.</td></tr>
+    </table></div>
+    <h3>Exploit modules</h3>
+    <p><strong>Web:</strong> SQLI, XSS (reflected &amp; stored), LFI, SSTI, XXE, SSRF, CRLF, OPENREDIRECT, HOSTHEADER, SMUGGLE, JWTFORGE, SUBDOMTAKEOVER, WPMCP, GRAV, ROLLER, WEBMIN, REACT2SHELL, NEMESIIS.<br>
+    <strong>Services:</strong> SHELLSHOCK, LOG4SHELL, HEARTBLEED, ETERNALBLUE, WSUS, SSH, FTP, RDP, ADMINPANEL.<br>
+    <strong>Data stores:</strong> DBTAKEOVER (Mongo · Redis · Elasticsearch · MySQL · PostgreSQL), MCPPY.<br>
+    <strong>AI / GPU:</strong> RUNPOD, LLM, G4F, OLLAMA, JUPYTER, DOCKER, RAY.<br>
+    <strong>Secrets:</strong> LEAKEDSECRETS, DAPTIN.</p>
+    <p>The full contract for every connector lives in <a href="https://github.com/sk1tzwzd/parasiite/blob/main/EXPLOITS.md" target="_blank" rel="noopener">EXPLOITS.md</a> and on your own install at <code>/docs/exploits</code>.</p>
+
+    <h2 id="hunts">Hunts &amp; discovery</h2>
+    <ul>
+      <li><strong>Keyword hunts</strong> — 48 dork presets across Crypto, Games, Commerce &amp; SaaS, Local &amp; high-PII, AI &amp; infra and Data exposure. Candidates are verified live before any scan; every source is opt-in and query-budgeted.</li>
+      <li><strong>Passive asset index</strong> — CT names from crt.sh, InternetDB ports and operator lists, deduplicated per host with provenance. Nothing is probed from the Assets page.</li>
+      <li><strong>.git recovery</strong> — probes <code>/.git/HEAD</code>; with the deep option recovers source from loose and packed objects into a Loot dump and indexes secrets found in it. Chains: <code>.git → DATABASE_URL → POSTGRES_READ</code> and <code>.git → AWS keys → S3 listing</code>.</li>
+      <li><strong>Backup and config grab</strong> — bounded probes for <code>.env</code> variants, SQL dumps, zip/tar backups, <code>.git/config</code>, <code>.svn/entries</code>, <code>.DS_Store</code>.</li>
+      <li><strong>Secret harvesting</strong> — reads a scan's page, same-origin bundles, source maps and a fixed config path list; paste sweep (Pastebin, Rentry, Gists); code-leak sweep (GitHub search or dorks, npm READMEs); dark-web sweep via Ahmia and Tor.</li>
+      <li><strong>Auto-hunts</strong> — run the same hunt engine on an interval with daily run caps, daily credential/dump targets, auto-exploit budget and a failed-proof circuit breaker.</li>
+    </ul>
+
+    <h2 id="loot">Loot, credentials &amp; dumps</h2>
+    <ul>
+      <li><strong>Vault</strong> — credentials found by any source are sealed with <code>PARASIITE_VAULT_KEY</code> (AES-256-GCM), deduplicated by owner + kind + fingerprint, and only ever shown masked until you reveal a value.</li>
+      <li><strong>Credential inventory</strong> — one row per owner/kind: LOGIN, API_KEY, WALLET, SSH_KEY, CONNECTION, OTHER, with provenance and confidence. Read-only validation for OpenAI, Anthropic, GitHub, GitLab, Stripe, SendGrid, Hugging Face, npm, Slack, Google, Discord, Cloudflare, DigitalOcean and Mailgun.</li>
+      <li><strong>Bundles</strong> — export zip files (<code>logins.csv</code>, <code>api_keys.jsonl</code>, <code>wallets.csv</code>, <code>ssh_keys.csv</code>, <code>manifest.json</code>, <code>checksums.sha256</code> and an HMAC signature). Presets for wallets, SSH, cloud, exchange, SaaS and game accounts.</li>
+      <li><strong>Dumps</strong> — SQLi dump profiles: <code>CREDENTIALS_ONLY</code>, <code>FULL</code> (up to 25 tables / 15,000 rows per table) and <code>SCHEMA</code>. Multi-engine dumps for Mongo, Redis and Elasticsearch. Every dump is zipped with a manifest, schema and <code>credentials.csv</code>, and disk usage is capped by <code>DUMP_DISK_LIMIT_BYTES</code>.</li>
+    </ul>
+
+    <h2 id="cracking">Hash cracking</h2>
+    <p>Self-describing hashes found in loot are detected automatically: phpass <code>$P$</code>, bcrypt, MySQL 4.1+, md5crypt, sha256crypt, sha512crypt, Django PBKDF2-SHA256, Drupal 7 and JWT HS256 secrets. Jobs run in the bundled hashcat sidecar (<code>parasiite-cracker</code>, CPU OpenCL) with DICT, DICT_RULES, MASK or HYBRID attacks, a 30–1800 s budget and up to 200 hashes per job. Cracked plaintexts are vault-encrypted and masked in lists.</p>
+
+    <h2 id="wallets">Wallets</h2>
+    <p>BIP39 mnemonics derive EVM addresses (<code>m/44'/60'/0'/0/i</code>), a Bitcoin P2WPKH address (<code>m/84'/0'/0'/0/0</code>), TRON (<code>m/44'/195'/0'/0/0</code>) and Solana (<code>m/44'/501'/0'/0'</code>). <code>xprv</code> derives EVM children; EVM private keys derive their address. Balances are read-only RPC calls. PARASIITE never signs, transfers or spends.</p>
+
+    <h2 id="reports">Reports &amp; digests</h2>
+    <p>Shared and Markdown reports merge duplicate findings, separate evidence-backed vulnerabilities from hardening observations, quarantine unconfirmed checks and disclose degraded coverage. Exploit attempts never inflate headline severity. Share links can be created for a scan; digests summarise high-signal events of the last 24 hours for email, Slack or Telegram (configure in Settings → notifications, then <strong>Send digest now</strong>).</p>
+
+    <h2 id="ai">AI engine (optional)</h2>
+    <p>With <code>ANTHROPIC_API_KEY</code> set, PARASIITE AI turns raw evidence into prioritised findings, explanations, remediation and draft reports; it can also plan hunts and suggest next steps on approved-run evidence. Any Anthropic-compatible endpoint works:</p>
+<pre><code># DeepSeek
+ANTHROPIC_API_KEY=sk-...
+ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
+CLAUDE_MODEL=deepseek-chat
+
+# Kimi (Moonshot)
+ANTHROPIC_API_KEY=sk-...
+ANTHROPIC_BASE_URL=https://api.moonshot.ai/anthropic
+CLAUDE_MODEL=kimi-k3.1-pro</code></pre>
+    <p>Without a key, scanning, exploitation, proof, loot, cracking and reports still work — the AI panels simply stay quiet.</p>
+
+    <h2 id="maintenance">Upgrades &amp; backups</h2>
+<pre><code># upgrade to the latest images
+cd /opt/parasiite &amp;&amp; docker compose pull &amp;&amp; docker compose up -d
+
+# database + dumps live in the parasiite-data volume mounted at /app/data
+docker run --rm -v parasiite_parasiite-data:/data -v "$PWD:/backup" alpine \
+  tar czf /backup/parasiite-data-$(date +%F).tgz -C /data .</code></pre>
+    <p>Keep a copy of <code>.env</code> with the backup — <code>AUTH_SECRET</code> and <code>PARASIITE_VAULT_KEY</code> are required to read the vault.</p>
+
+    <h2 id="security">Security &amp; safeguards</h2>
+    <ul>
+      <li><strong>Authorized use only.</strong> Approval in the console is not a substitute for written permission from the target owner.</li>
+      <li><strong>Public-address scope</strong> — connectors only target public addresses unless the host is explicitly listed in <code>PARASIITE_LAB_HOSTS</code>.</li>
+      <li><strong>Budgets everywhere</strong> — operation budgets, response-byte caps, wall-clock limits, leases and expiry. A lost lease becomes <code>RECONCILE_REQUIRED</code>; nothing is retried blindly after a restart.</li>
+      <li><strong>Vault</strong> — credentials, sessions and access artifacts are encrypted (AES-256-GCM); lists only show masks and fingerprints.</li>
+      <li><strong>Secrets to protect</strong> — <code>.env</code> (mode 600), the vault key, and the <code>/app/data</code> volume.</li>
+    </ul>
+
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <h3>The console does not open on HTTPS</h3>
+    <p>Check DNS: <code>dig +short your.domain</code> must return the server IP before Caddy can issue a certificate. Ports 80 and 443 must be free and reachable. Logs: <code>docker compose logs parasiite-caddy</code>.</p>
+    <h3>Deep scans or cracking do nothing</h3>
+    <p>The sidecars need the same <code>SCANNER_TOOLS_TOKEN</code> as the app. Check <code>docker compose ps</code> and <code>docker compose logs parasiite-scanner parasiite-cracker</code>.</p>
+    <h3>"Credential vault is not configured"</h3>
+    <p><code>PARASIITE_VAULT_KEY</code> must be exactly 32 bytes encoded as base64. Generate one: <code>openssl rand -base64 32</code>.</p>
+    <h3>Reverse shells never connect back</h3>
+    <p>Set <code>SCANNER_CALLBACK_HOST</code> to a public host/IP that reaches ports 4444–4445, and open those ports in the firewall.</p>
+    <h3>Out of memory during scans</h3>
+    <p>Nuclei and SQLMap are the hungry parts. Give the VM 4 GB RAM, or lower <code>SCANNER_MAX_CONCURRENCY</code>.</p>
+
+    <h2 id="faq">FAQ</h2>
+    <p><strong>Is it really free?</strong> Yes — every scanner, connector and module is in the standalone build.<br>
+    <strong>Can I run it without a domain?</strong> Yes, it serves on <code>http://&lt;server-ip&gt;</code>.<br>
+    <strong>Where is my data?</strong> In the <code>parasiite-data</code> Docker volume on your server.<br>
+    <strong>How do I update?</strong> <code>docker compose pull &amp;&amp; docker compose up -d</code> in <code>/opt/parasiite</code>.</p>
+    <p style="margin-top:26px"><strong>Authorized use only.</strong> Scan and exploit systems you own or have written permission to test.</p>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>PARASIITE — self-hosted offensive security console.</span>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="docs.html">Docs</a>
+      <a href="https://github.com/sk1tzwzd/parasiite" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>

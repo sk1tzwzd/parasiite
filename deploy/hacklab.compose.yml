@@ -1,0 +1,223 @@
+# Vulnerability lab fixtures for campaign certification.
+#
+# Runs only on the box that hosts PARASIITE. All services join the external
+# `hacklab_default` network; the app and scanner reach them by the aliases
+# listed in PARASIITE_LAB_HOSTS. Only low ports are bound to 127.0.0.1.
+#
+#   docker network create hacklab_default   # once, if missing
+#   docker compose -f deploy/hacklab.compose.yml up -d
+#
+# The named volumes use the original Docker-generated names so a restored host
+# keeps its data (SQL fixtures, Mongo, the pulled Ollama model).
+
+services:
+  hacklab-mysql:
+    image: mysql:5.7
+    container_name: hacklab-mysql
+    command: ["mysqld", "--secure-file-priv="]
+    environment:
+      MYSQL_USER: wp
+      MYSQL_PASSWORD: wp
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: wordpress
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - /home/ubuntu/campaign-lab-web:/var/www/html
+    networks:
+      hacklab_default:
+        aliases: [mysql, mysql.hacklab]
+    restart: unless-stopped
+
+  hacklab-wordpress:
+    image: wordpress:latest
+    container_name: hacklab-wordpress
+    environment:
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_HOST: hacklab-mysql
+    depends_on:
+      - hacklab-mysql
+    volumes:
+      - wp-data:/var/www/html
+    ports:
+      - "127.0.0.1:8081:80"
+    networks:
+      hacklab_default:
+        aliases: [wordpress, wp.hacklab]
+    restart: unless-stopped
+
+  hacklab-dvwa:
+    image: vulnerables/web-dvwa
+    container_name: hacklab-dvwa
+    volumes:
+      - /home/ubuntu/campaign-lab-web:/var/www/html
+    ports:
+      - "127.0.0.1:8080:80"
+    networks:
+      hacklab_default:
+        aliases: [dvwa, dvwa.hacklab]
+    restart: unless-stopped
+
+  hacklab-mongo:
+    image: mongo:4.4
+    container_name: hacklab-mongo
+    volumes:
+      - mongo-db:/data/db
+      - mongo-cfg:/data/configdb
+    ports:
+      - "127.0.0.1:27017:27017"
+    networks:
+      hacklab_default:
+        aliases: [mongo, mongo.hacklab]
+    restart: unless-stopped
+
+  hacklab-ftp:
+    image: hacklab-ftpd:latest
+    container_name: hacklab-ftp
+    environment:
+      PUBLICHOST: localhost
+    ports:
+      - "127.0.0.1:21:21"
+      - "127.0.0.1:30000-30009:30000-30009"
+    networks:
+      hacklab_default:
+        aliases: [ftp, ftp.hacklab]
+    restart: unless-stopped
+
+  hacklab-ray:
+    image: rayproject/ray:2.9.3
+    container_name: hacklab-ray
+    command: ["bash", "-lc", "ray start --head --port 6379 --dashboard-host 0.0.0.0 --disable-usage-stats --num-cpus 1 && tail -f /dev/null"]
+    mem_limit: 768m
+    networks:
+      hacklab_default:
+        aliases: [ray.hacklab, hacklab-ray]
+    restart: "no"
+
+  hacklab-jupyter:
+    image: jupyter/base-notebook:latest
+    container_name: hacklab-jupyter
+    command: ["start-notebook.py", "--ServerApp.token=", "--ServerApp.password=", "--ServerApp.allow_origin=*"]
+    mem_limit: 768m
+    networks:
+      hacklab_default:
+        aliases: [jupyter.hacklab]
+    restart: "no"
+
+  hacklab-docker:
+    image: docker:dind
+    container_name: hacklab-docker
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    privileged: true
+    mem_limit: 512m
+    networks:
+      hacklab_default:
+        aliases: [docker.hacklab]
+    restart: "no"
+
+  hacklab-ollama:
+    image: ollama/ollama:latest
+    container_name: hacklab-ollama
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+    volumes:
+      - ollama-lab:/root/.ollama
+    mem_limit: 1536m
+    networks:
+      hacklab_default:
+        aliases: [ollama.hacklab]
+    restart: "no"
+
+  hacklab-ssh:
+    image: linuxserver/openssh-server:latest
+    container_name: hacklab-ssh
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Etc/UTC
+      USER_NAME: ubuntu
+      USER_PASSWORD: labssh-pass
+      PASSWORD_ACCESS: "true"
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:2222:2222"
+    networks:
+      hacklab_default:
+        aliases: [ssh, ssh.hacklab]
+    restart: unless-stopped
+
+  hacklab-redis:
+    image: redis:7-alpine
+    container_name: hacklab-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-lab:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    networks:
+      hacklab_default:
+        aliases: [redis, redis.hacklab]
+    restart: unless-stopped
+
+  hacklab-postgres:
+    image: postgres:16-alpine
+    container_name: hacklab-postgres
+    environment:
+      POSTGRES_USER: labuser
+      POSTGRES_PASSWORD: labpass
+      POSTGRES_DB: labdb
+    volumes:
+      - pg-lab:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    networks:
+      hacklab_default:
+        aliases: [postgres, postgres.hacklab]
+    restart: unless-stopped
+
+  hacklab-elastic:
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.22
+    container_name: hacklab-elastic
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms256m -Xmx256m"
+    mem_limit: 900m
+    ports:
+      - "127.0.0.1:9200:9200"
+    networks:
+      hacklab_default:
+        aliases: [elastic, elastic.hacklab]
+    restart: unless-stopped
+
+  hacklab-minio:
+    image: python:3-alpine
+    container_name: hacklab-minio
+    command: ["python", "/srv/server.py"]
+    mem_limit: 64m
+    volumes:
+      - ./s3mock:/srv:ro
+    networks:
+      hacklab_default:
+        aliases: [minio, minio.hacklab]
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+    name: 63e22fab459952416975fd35e8f255a061e3316e19a2475aab4cdd2c032a506d
+  wp-data:
+    name: 62c0ed60fc7a567f37a01ff39dba0ce083cd79c008e4b727d8084a61bd7b4fdf
+  mongo-db:
+    name: 9f8aea278d49951d82db4dfc3cfb68860814b5b3b13ed26c84e47bc1bbea98ed
+  mongo-cfg:
+    name: af6a728950aee0c430cf70e813bea45561185f86da606f47c7a227fcaf079e6d
+  ollama-lab:
+    name: ollama-lab
+  redis-lab:
+  pg-lab:
+
+networks:
+  hacklab_default:
+    external: true

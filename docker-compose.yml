@@ -1,0 +1,168 @@
+# PARASIITE - standalone Docker Compose stack.
+# Copy .env.example to .env, fill it in, then: docker compose up -d
+# Prebuilt images: ghcr.io/sk1tzwzd/parasiite{,-scanner,-cracker}:latest
+
+name: parasiite
+
+x-logging: &default-logging
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  parasiite-app:
+    image: ghcr.io/sk1tzwzd/parasiite:${PARASIITE_TAG:-latest}
+    container_name: parasiite-app
+    restart: unless-stopped
+    depends_on:
+      parasiite-scanner:
+        condition: service_started
+      parasiite-cracker:
+        condition: service_started
+    mem_limit: 1280m
+    mem_reservation: 512m
+    cpus: "1.0"
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 40s
+    environment:
+      - NODE_ENV=production
+      - HOSTNAME=0.0.0.0
+      - PORT=3000
+      - DATABASE_URL=file:/app/data/prod.db
+      - AUTH_SECRET=${AUTH_SECRET}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@parasiite.local}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL:-}
+      - ANTHROPIC_WORKSPACE_ID=${ANTHROPIC_WORKSPACE_ID:-}
+      - CLAUDE_MODEL=${CLAUDE_MODEL:-deepseek-chat}
+      - SCANNER_TOOLS_URL=http://parasiite-scanner:8090
+      - SCANNER_TOOLS_TOKEN=${SCANNER_TOOLS_TOKEN}
+      - CRACKER_URL=http://parasiite-cracker:8091
+      - PARASIITE_VAULT_KEY=${PARASIITE_VAULT_KEY:-}
+      - SOLO_MODE=${SOLO_MODE:-1}
+      - SEED_DEMO=${SEED_DEMO:-0}
+      - SEO_CONTENT_ENABLED=${SEO_CONTENT_ENABLED:-0}
+      - EVM_RPC_URL=${EVM_RPC_URL:-https://ethereum-rpc.publicnode.com}
+      - SOLANA_RPC_URL=${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}
+      - TOR_HTTP_PROXY=http://parasiite-tor:8118
+      - BROWSER_CDP_URL=http://parasiite-browser:9222
+      - SCANNER_CALLBACK_HOST=${SCANNER_CALLBACK_HOST:-}
+      - SHODAN_API_KEY=${SHODAN_API_KEY:-}
+      - NETLAS_API_KEY=${NETLAS_API_KEY:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - EMAIL_FROM=${EMAIL_FROM:-PARASIITE <alerts@parasiite.local>}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+    volumes:
+      - parasiite-data:/app/data
+    networks:
+      - parasiite
+
+  parasiite-scanner:
+    image: ghcr.io/sk1tzwzd/parasiite-scanner:${PARASIITE_TAG:-latest}
+    container_name: parasiite-scanner
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      - NUCLEI_TIMEOUT_SEC=${NUCLEI_TIMEOUT_SEC:-600}
+      - SQLMAP_TIMEOUT_SEC=${SQLMAP_TIMEOUT_SEC:-600}
+      - SCANNER_MAX_CONCURRENCY=${SCANNER_MAX_CONCURRENCY:-3}
+      - SCANNER_TOOLS_TOKEN=${SCANNER_TOOLS_TOKEN}
+    expose:
+      - "8090"
+    # Reverse-shell listener ports for armed exploits (4444 Shellshock, 4445 RunPod/Jupyter).
+    ports:
+      - "4444:4444"
+      - "4445:4445"
+    mem_limit: 1536m
+    mem_reservation: 512m
+    cpus: "1.5"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8090/health', timeout=4)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 40s
+    networks:
+      - parasiite
+
+  parasiite-cracker:
+    image: ghcr.io/sk1tzwzd/parasiite-cracker:${PARASIITE_TAG:-latest}
+    container_name: parasiite-cracker
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      - SCANNER_TOOLS_TOKEN=${SCANNER_TOOLS_TOKEN}
+      - CRACK_MAX_BUDGET_SEC=${CRACK_MAX_BUDGET_SEC:-1800}
+      - CRACK_MAX_HASHES=${CRACK_MAX_HASHES:-500}
+      - OMP_NUM_THREADS=1
+    expose:
+      - "8091"
+    mem_limit: 1024m
+    mem_reservation: 256m
+    cpus: "0.75"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8091/health', timeout=4)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 20s
+    networks:
+      - parasiite
+
+  parasiite-tor:
+    image: dperson/torproxy
+    container_name: parasiite-tor
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 256m
+    networks:
+      - parasiite
+
+  parasiite-browser:
+    image: zenika/alpine-chrome
+    container_name: parasiite-browser
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["--no-sandbox", "--disable-gpu", "--remote-debugging-address=0.0.0.0", "--remote-debugging-port=9222"]
+    mem_limit: 512m
+    networks:
+      - parasiite
+
+  parasiite-caddy:
+    image: caddy:2
+    container_name: parasiite-caddy
+    restart: unless-stopped
+    depends_on:
+      - parasiite-app
+    logging: *default-logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - PARASIITE_DOMAIN=${PARASIITE_DOMAIN:-}
+      - ACME_EMAIL=${ACME_EMAIL:-admin@parasiite.local}
+    mem_limit: 256m
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - parasiite-caddy-data:/data
+      - parasiite-caddy-config:/config
+    networks:
+      - parasiite
+
+volumes:
+  parasiite-data:
+  parasiite-caddy-data:
+  parasiite-caddy-config:
+
+networks:
+  parasiite:
+    name: parasiite

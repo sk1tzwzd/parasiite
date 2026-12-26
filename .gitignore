@@ -1,0 +1,38 @@
+# dependencies
+/node_modules
+
+# next.js build output
+/.next
+/out
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# secrets / environment (NEVER commit real keys)
+.env
+.env.*
+!.env.example
+
+# databases
+*.db
+*.db-journal
+prisma/*.db
+prisma/*.db-journal
+prisma/dev.db*
+prisma/shadow.db*
+
+# ssh / private keys
+*.pem
+*.key
+id_rsa*
+
+# logs & os cruft
+*.log
+.DS_Store
+Thumbs.db
+
+# local scratch / tooling
+/terminals
+.cursor/
+
+# personal local Claude settings
+.claude/settings.local.json

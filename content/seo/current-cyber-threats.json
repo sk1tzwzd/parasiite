@@ -1,0 +1,164 @@
+{
+  "title": "Current Cybersecurity Threats: What to Prioritise Right Now",
+  "description": "A calm, source-led prioritisation for current threats: known-exploited edge flaws, identity, ransomware paths, exposed data services and unmanaged AI infrastructure.",
+  "directAnswer": "Start with the threats that are both common and fixable: known-exploited internet-facing flaws, weak identity controls, unpatched edge devices, exposed data services, leaked credentials and backups that have never been restored. Current risk is less about reading every headline than closing the paths attackers repeatedly use. Patch what is known to be exploited, reduce the public surface, enforce strong identity, and prove that detection and recovery work.",
+  "primaryKeyword": "current cybersecurity threats",
+  "keywords": [
+    "current cyber security threats",
+    "known exploited vulnerabilities",
+    "cyber threat priorities",
+    "ransomware prevention",
+    "attack surface reduction"
+  ],
+  "kind": "THREAT_BRIEF",
+  "sources": [
+    {
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "title": "Known Exploited Vulnerabilities Catalog",
+      "publisher": "CISA"
+    },
+    {
+      "url": "https://www.cisa.gov/news-events/cybersecurity-advisories",
+      "title": "Cybersecurity Advisories",
+      "publisher": "CISA"
+    },
+    {
+      "url": "https://nvd.nist.gov/",
+      "title": "National Vulnerability Database",
+      "publisher": "NIST"
+    },
+    {
+      "url": "https://owasp.org/www-project-top-ten/",
+      "title": "OWASP Top 10",
+      "publisher": "OWASP"
+    },
+    {
+      "url": "https://www.ncsc.gov.uk/section/advice-guidance/all-topics",
+      "title": "Cyber Security Advice and Guidance",
+      "publisher": "NCSC"
+    }
+  ],
+  "claims": [
+    {
+      "text": "CISA maintains a catalogue of vulnerabilities known to have been exploited in the wild.",
+      "sourceUrl": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+    },
+    {
+      "text": "The National Vulnerability Database provides records for published software vulnerabilities.",
+      "sourceUrl": "https://nvd.nist.gov/"
+    },
+    {
+      "text": "OWASP maintains a Top 10 list of web application security risks.",
+      "sourceUrl": "https://owasp.org/www-project-top-ten/"
+    },
+    {
+      "text": "NCSC publishes cyber security guidance for organisations.",
+      "sourceUrl": "https://www.ncsc.gov.uk/section/advice-guidance/all-topics"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": "Threat reporting is easy to consume and hard to act on. A new critical CVE may matter enormously to one estate and hardly at all to another. This briefing therefore prioritises by exposure and consequence rather than novelty. The source links below should be checked again when you run the process; this page describes the durable priority order, not a frozen list of every active campaign."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Why the boring issues still win"
+    },
+    {
+      "type": "paragraph",
+      "text": "Attackers prefer a reliable path. Internet-facing appliances with known flaws, reused passwords, missing MFA, unpatched software, an exposed database and a backup that cannot be restored are all mature paths to impact. [CISA's Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) is useful precisely because it records exploitation rather than theoretical severity alone."
+    },
+    {
+      "type": "paragraph",
+      "text": "That does not mean ignoring the [National Vulnerability Database](https://nvd.nist.gov/) or the latest advisories. It means using them to answer practical questions: do we run the affected product, is it reachable, is exploitation known, and can we patch or mitigate before the end of the day?"
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The six checks that remove the most avoidable risk"
+    },
+    {
+      "type": "table",
+      "caption": "Prioritise paths that are exposed, exploited and easy to validate.",
+      "headers": ["Priority", "Why it matters", "Evidence to record"],
+      "rows": [
+        ["Internet-facing known-exploited flaws", "Edge appliances, VPNs, gateways and management planes sit directly in the attack path", "Asset owner, product version, advisory/CVE, exposure state, patch or mitigation date"],
+        ["Identity and session control", "Stolen sessions and weak MFA paths bypass many network defences", "MFA coverage, privileged accounts, token lifetime, impossible-travel and session-revocation tests"],
+        ["Ransomware entry and recovery paths", "One compromised administrator or backup can turn an incident into an outage", "Offline backup restore test, privileged access review, remote-management exposure"],
+        ["Public data services and storage", "A reachable database or bucket can expose records without a sophisticated exploit", "Port or endpoint, authentication result, record sample, owner"],
+        ["Leaked secrets and stale tokens", "A key can skip the vulnerability entirely", "Repository/paste source, key owner, rotation date, revocation proof"],
+        ["Web and API input handling", "Injection, broken access control and authentication flaws remain common", "Reproducible request, response difference, affected role or record"]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "[OWASP's Top 10](https://owasp.org/www-project-top-ten/) is a useful reminder that access control and injection remain durable categories, especially where applications have grown through rapid change. The exact implementation changes; the need to test authorisation and untrusted input does not."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Known-exploited first, newest second"
+    },
+    {
+      "type": "paragraph",
+      "text": "When two vulnerabilities have similar severity, the one with confirmed exploitation deserves the earlier operational decision. Read the vendor advisory, determine whether the affected feature is enabled and whether the service is public, then patch or mitigate. If a fix is unavailable, reduce exposure rather than waiting for a perfect solution."
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "title": "Do not let severity labels replace judgement",
+      "text": "A critical score on an unreachable development box is usually less urgent than a medium flaw on a public identity gateway. Record both score and context so the next person can see why you prioritised one over the other."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Identity is now part of the attack surface"
+    },
+    {
+      "type": "paragraph",
+      "text": "Identity is not just a login page. It includes service accounts, OAuth grants, API tokens, CI/CD credentials, device enrolment and recovery flows. A mature review asks which identities can reach production, which can change access, and how a stolen token is revoked. [NCSC guidance](https://www.ncsc.gov.uk/section/advice-guidance/all-topics) and current [CISA advisories](https://www.cisa.gov/news-events/cybersecurity-advisories) both reinforce the need to treat identity as an operational control, not a one-off configuration task."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "AI and GPU infrastructure deserve its own inventory"
+    },
+    {
+      "type": "paragraph",
+      "text": "Notebook servers, inference APIs, dashboards and GPU management ports are often stood up quickly by teams outside the traditional web estate. Add them to the same exposure review. Check authentication, version, network policy and who owns the service. An exposed model server may matter because of compute cost, model access or the identity and data it can reach."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A seven-day prioritisation plan"
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        "Day 1: export the public hostnames, IPs and web services you believe you own. Reconcile them with cloud and DNS records.",
+        "Day 2: compare public product versions against known-exploited advisories and patch the reachable matches.",
+        "Day 3: review privileged identity, MFA enforcement, stale API tokens and CI/CD credentials.",
+        "Day 4: inspect databases, storage endpoints and AI/GPU management services for unintended public access.",
+        "Day 5: test one offline backup restore and record the actual recovery time.",
+        "Day 6: take one business-critical web or API flow through a bounded authorisation and injection review.",
+        "Day 7: agree owners and due dates for what remains. Re-run the same checks in 30 days."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "How to know the work helped"
+    },
+    {
+      "type": "paragraph",
+      "text": "Count completed evidence, not completed tickets. Every public asset should have an owner and authentication state. Every known-exploited match should have a patch or documented mitigation. Every privileged path should have a tested recovery method. The number still unowned is your real priority list."
+    },
+    {
+      "type": "paragraph",
+      "text": "PARASIITE can shorten the discovery and evidence steps by mapping authorised internet-facing assets, checking vulnerability classes and recording bounded proof. It will not replace judgement about business criticality, but it gives the prioritisation conversation something better than a headline."
+    }
+  ]
+}

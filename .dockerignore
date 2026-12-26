@@ -1,0 +1,23 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+alerts.png
+dashboard.png
+leads screenshot.png
+newdash.png
+newscan.png
+scan.png
+marketing
+.cursor
+agent-tools
+terminals
+*.pem
+scripts
+README.md
+AGENTS.md
+CLAUDE.md

@@ -1,0 +1,151 @@
+{
+  "title": "How Worried Should You Be About AI Models and Cyber Threats?",
+  "description": "AI threats are real but unevenly distributed. Inventory exposed AI services, constrain agents, verify model inputs and focus on the failure modes you can actually operate.",
+  "directAnswer": "Be worried enough to inventory where AI models, agents and GPU services touch valuable data, and not worried enough to treat every mention of AI as a new attack category. The highest near-term risk for many teams is mundane: an exposed inference service, an over-permissioned agent, a secret leaked into a prompt, or unverified model dependencies. Start with exposure and permissions, then add model-specific testing where evidence supports it.",
+  "primaryKeyword": "AI models and cyber threats",
+  "keywords": [
+    "AI cyber threats",
+    "LLM security risks",
+    "prompt injection",
+    "exposed AI infrastructure",
+    "AI risk management"
+  ],
+  "kind": "GUIDE",
+  "sources": [
+    {
+      "url": "https://genai.owasp.org/llm-top-10/",
+      "title": "OWASP Top 10 for LLM Applications",
+      "publisher": "OWASP GenAI"
+    },
+    {
+      "url": "https://atlas.mitre.org/",
+      "title": "ATLAS: Adversarial Threat Landscape for AI Systems",
+      "publisher": "MITRE"
+    },
+    {
+      "url": "https://www.nist.gov/itl/ai-risk-management-framework",
+      "title": "AI Risk Management Framework",
+      "publisher": "NIST"
+    },
+    {
+      "url": "https://www.cisa.gov/securebydesign",
+      "title": "Secure by Design",
+      "publisher": "CISA"
+    }
+  ],
+  "claims": [
+    {
+      "text": "OWASP publishes a Top 10 list of security risks for applications built on large language models.",
+      "sourceUrl": "https://genai.owasp.org/llm-top-10/"
+    },
+    {
+      "text": "MITRE ATLAS documents adversarial tactics and techniques against AI systems.",
+      "sourceUrl": "https://atlas.mitre.org/"
+    },
+    {
+      "text": "NIST's AI Risk Management Framework is intended to help organisations govern and manage AI risks.",
+      "sourceUrl": "https://www.nist.gov/itl/ai-risk-management-framework"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What actually changes when AI enters the stack"
+    },
+    {
+      "type": "paragraph",
+      "text": "AI systems are still software systems. They need identity, network boundaries, patching, logging, secrets management and backups. What changes is the input and output model: natural-language instructions can alter behaviour, retrieved documents become part of the decision path, and an agent may be allowed to call tools that read data or take action."
+    },
+    {
+      "type": "paragraph",
+      "text": "[OWASP's Top 10 for LLM applications](https://genai.owasp.org/llm-top-10/) groups risks including prompt injection, insecure output handling, model denial of service and excessive agency. [MITRE ATLAS](https://atlas.mitre.org/) catalogues how adversaries can combine familiar attack techniques with AI-specific steps. Both are useful because they move the conversation from vague worry to testable failure modes."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "The five risks worth assessing first"
+    },
+    {
+      "type": "table",
+      "caption": "Prioritise by access and consequence, not by how futuristic the risk sounds.",
+      "headers": ["Risk", "Why it matters", "First check"],
+      "rows": [
+        ["Exposed inference or GPU services", "An unauthenticated model server can consume compute, reveal model metadata or become a foothold inside the network", "Inventory public ports and verify authentication on Ray, Jupyter, Ollama, vLLM, Triton and similar services"],
+        ["Prompt injection through retrieved content", "A document, web page or email can contain instructions the model follows", "Trace which untrusted content reaches the model and which tools the model can call"],
+        ["Sensitive data in prompts and logs", "Customer data, tokens and private documents can be copied into transcripts or observability systems", "Sample transcripts, redact secrets and verify retention and access controls"],
+        ["Over-permissioned agents", "A helpful agent with write access can perform the wrong action at machine speed", "List every tool, credential and approval boundary; test the least-privilege path"],
+        ["Unverified models and dependencies", "A model artefact or library can introduce integrity and supply-chain risk", "Record provenance, hashes and the provider's update path before deployment"]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "Is exposed AI infrastructure the bigger near-term problem?"
+    },
+    {
+      "type": "paragraph",
+      "text": "Often, yes. Teams move quickly to deploy a model endpoint, notebook or GPU pod and forget that the service is now internet-facing. The traditional controls still apply: authentication, network policy, TLS, patching and monitoring. The difference is that a compromised GPU environment can be expensive even before customer data is involved, and model servers may expose powerful APIs without the controls expected of a normal web application."
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "title": "Test only what you are authorised to test",
+      "text": "A public port is not permission to exploit it. Verify ownership or written authorisation before sending active probes, and keep requests bounded when a service belongs to a customer or partner."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A practical risk assessment for a small team"
+    },
+    {
+      "type": "paragraph",
+      "text": "NIST's [AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework) is broad enough to use as a governance map, but a small team needs a narrower first pass. Start with an inventory: where models run, what data they receive, what tools agents can call, who can reach the endpoints and which decisions depend on their output."
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        "Draw the data path from user input and retrieved documents to the model, tools, logs and storage.",
+        "List every network-reachable AI service and its authentication state. Include notebooks, dashboards and GPU management ports.",
+        "List every credential an agent can use. Remove anything that is not needed for the current task.",
+        "Define two or three prompt-injection tests based on real retrieved content, and record the expected versus actual tool behaviour.",
+        "Check whether secrets can appear in prompts, transcripts or error messages, then add redaction where necessary.",
+        "Assign an owner for model changes, dependency updates and incident response."
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "What not to overreact to"
+    },
+    {
+      "type": "paragraph",
+      "text": "Not every model needs a bespoke security programme. A read-only summarisation feature with no sensitive data and no tool access has a smaller blast radius than an agent that can issue refunds or modify infrastructure. Use the same risk discipline you would apply to any new service: understand the inputs, outputs, identities and failure modes, then spend effort where consequence is highest."
+    },
+    {
+      "type": "paragraph",
+      "text": "Also be cautious about treating vendor claims as evidence. CISA's [Secure by Design](https://www.cisa.gov/securebydesign) guidance encourages software makers to ship safe defaults and make security ownership explicit. Ask for those defaults in writing rather than accepting a general statement that a product is 'AI-secure'."
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "A 30-minute action list"
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        "Search your DNS, cloud accounts and deployment notes for AI notebooks, model servers and GPU management interfaces.",
+        "Check whether each service requires authentication from the public internet.",
+        "Find one agent with write access and write down every action it can take without a human approval.",
+        "Sample ten transcripts and look for tokens, customer identifiers and private document text.",
+        "Record the model and dependency versions you run today, and who is responsible for updating them."
+      ]
+    },
+    {
+      "type": "paragraph",
+      "text": "The goal is not to eliminate AI risk. It is to make the risky parts visible, bounded and testable. PARASIITE can help inventory exposed AI and GPU services and probe authorised LLM interfaces, but the operational decisions around data and agency remain yours."
+    }
+  ]
+}

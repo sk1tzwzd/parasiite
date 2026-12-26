@@ -1,0 +1,2 @@
+-- Dump profiles for SQL extractions: CREDENTIALS_ONLY / FULL / SCHEMA.
+ALTER TABLE "SqlDump" ADD COLUMN "profile" TEXT NOT NULL DEFAULT 'CREDENTIALS_ONLY';

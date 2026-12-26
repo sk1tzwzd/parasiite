@@ -1,0 +1,18 @@
+# Edge proxy for PARASIITE.
+# Set PARASIITE_DOMAIN (e.g. parasiite.example.com) in .env to get automatic HTTPS.
+# With no domain, the console is served on http://<server-address>/.
+{
+	email {$ACME_EMAIL}
+}
+
+(parasiite) {
+	encode zstd gzip
+	header {
+		-Server
+	}
+	reverse_proxy parasiite-app:3000
+}
+
+{$PARASIITE_DOMAIN::80} {
+	import parasiite
+}

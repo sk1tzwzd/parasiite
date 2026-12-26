@@ -1,0 +1,1178 @@
+// Prisma schema for the cybersecurity scanning dashboard.
+// SQLite has no native enums, so status/type/severity are stored as
+// strings and validated in the application layer (see src/lib/types.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String    @id @default(cuid())
+  email                String    @unique
+  /// Optional login handle (unique). Used for vouch / local accounts.
+  username             String?   @unique
+  passwordHash         String
+  name                 String?
+  // ADMIN | USER
+  role                 String    @default("USER")
+  // ACTIVE | DISABLED
+  status               String    @default("ACTIVE")
+  // OPS | AGENCY — AGENCY adds the Leads CRM + on-demand lead finder
+  plan                 String    @default("OPS")
+  /// Opt-in to exploit arming (active exploitation of findings). Default off.
+  exploitsEnabled      Boolean   @default(false)
+  // Admin vouch / trial — when set and past, elevated plan falls back to OPS
+  planExpiresAt        DateTime?
+  // Optional admin note for vouch accounts
+  vouchNote            String?
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  // month | year
+  billingInterval      String?
+  teamId               String?
+  team                 Team?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  onboardingDone       Boolean   @default(false)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  targets              Target[]
+  notificationSettings NotificationSettings?
+  ownedTeam            Team?     @relation("TeamOwner")
+  businessLeads        BusinessLead[]
+  exploitRuns          ExploitRun[]
+  contactLeads         ContactLead[]
+  bugBountyReports    BugBountyReport[]
+  backdoorAccesses    BackdoorAccess[]
+  vulnHunts           VulnHunt[]
+  discoveredAssets    DiscoveredAsset[]
+}
+
+model Team {
+  id        String       @id @default(cuid())
+  name      String
+  ownerId   String       @unique
+  owner     User         @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+  members   User[]
+  invites   TeamInvite[]
+}
+
+model TeamInvite {
+  id         String    @id @default(cuid())
+  teamId     String
+  team       Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  email      String
+  token      String    @unique
+  role       String    @default("USER")
+  plan       String    @default("OPS")
+  acceptedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([teamId])
+  @@index([email])
+}
+
+model NotificationSettings {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailEnabled    Boolean  @default(false)
+  emailTo         String?
+  slackEnabled    Boolean  @default(false)
+  slackWebhookUrl String?
+  notifyFindings  Boolean  @default(true)
+  // INFO | LOW | MEDIUM | HIGH | CRITICAL
+  minSeverity     String   @default("HIGH")
+  /// Daily high-signal digest delivery.
+  digestEnabled   Boolean  @default(false)
+  digestHourUtc   Int      @default(8)
+  lastDigestAt    DateTime?
+  telegramEnabled Boolean  @default(false)
+  telegramBotToken String?
+  telegramChatId  String?
+  updatedAt       DateTime @updatedAt
+}
+
+model Target {
+  id                String       @id @default(cuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  // CODE | WEBSITE | DEPENDENCY | PASSWORD | NETWORK | SECRETS
+  type              String
+  // For WEBSITE/NETWORK/SECRETS this holds the URL/host; otherwise a short note.
+  reference         String?
+  // Monitoring = included in the user-triggered "Check for new alerts" run.
+  // Nothing runs on a schedule; intervalHours is legacy and unused.
+  monitoringEnabled Boolean      @default(false)
+  intervalHours     Int          @default(24)
+  lastScannedAt     DateTime?
+  // JSON-encoded RunScanInput used to re-run this target on demand.
+  scanConfig        String?
+  createdAt         DateTime     @default(now())
+  scans             Scan[]
+  alerts            Alert[]
+
+  @@index([userId])
+}
+
+model Scan {
+  id        String    @id @default(cuid())
+  targetId  String
+  target    Target    @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  // PENDING | RUNNING | DONE | ERROR
+  status    String    @default("PENDING")
+  // CODE | WEBSITE | DEPENDENCY | PASSWORD | NETWORK | SECRETS (denormalised)
+  type      String
+  summary   String?
+  // Truncated crawler / Nuclei / SQLMap evidence for audit
+  evidence  String?
+  // 0-100 aggregate risk score produced by the analysis engine.
+  riskScore Int       @default(0)
+  error     String?
+  createdAt DateTime  @default(now())
+  findings  Finding[]
+  shares    ScanShare[]
+  exploitRuns ExploitRun[]
+  bugBountyReports BugBountyReport[]
+  backdoorAccesses BackdoorAccess[]
+  huntTargets HuntTarget[]
+  huntScans HuntScan[]
+
+  @@index([targetId])
+}
+
+/// Admin vuln hunt: keyword discovery or explicit targeted hostnames, then scan.
+model VulnHunt {
+  id         String       @id @default(cuid())
+  /// Admin who initiated the hunt. All ownership checks use this, never "first admin".
+  creatorId  String
+  creator    User         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  keywords   String
+  // DISCOVERING | SCANNING | EXPLOITING | DONE | ERROR | CANCELLED
+  status     String       @default("DISCOVERING")
+  maxTargets Int          @default(10)
+  autoScan   Boolean      @default(true)
+  // WEBSITE | INFRA | BOTH
+  mode       String       @default("WEBSITE")
+  // Targeted hunts: newline/comma-separated explicit hostnames (bypasses discovery).
+  explicitTargets String?
+  // VULN (default) | CONTACT (scrape public contacts + harvest customer data).
+  kind        String       @default("VULN")
+  // HACK (auto-arm exploits, extract data) | REPORT (drafts only)
+  // | BOTH (prove exploitation + keep a report ready). Exploitation is opt-in.
+  autoHack    Boolean      @default(false)
+  reportMode  String       @default("BOTH")
+  // Active inference calls incur target GPU use; fingerprinting alone does not.
+  activeInference Boolean   @default(false)
+  // Persist raw captured secrets in run evidence.
+  storeSecrets Boolean     @default(false)
+  /// Owning schedule when this hunt was started automatically.
+  scheduleId   String?
+  /// Operator asked the engine to stop at the next safe boundary.
+  cancelRequested Boolean  @default(false)
+  /// Credentials indexed during this hunt (used for schedule value targets).
+  credentialsNew Int      @default(0)
+  /// Dumps created during this hunt (used for schedule value targets).
+  dumpsNew      Int       @default(0)
+  // Drop a persistent admin artefact after successful exploitation.
+  persistence Boolean      @default(false)
+  /// Dump credential-bearing tables when a SQLi proof succeeds.
+  autoDump    Boolean      @default(false)
+  /// Hard cap on auto-approved exploit campaigns created by this hunt.
+  exploitBudget Int        @default(10)
+  // Search-engine dorking sources. All free (no API key); each opt-in.
+  /// Niche preset id from DORK_PRESETS that supplied the templates.
+  dorkPreset   String?
+  /// Use dorking for niche discovery instead of AI host guesses alone.
+  dorkDiscovery Boolean    @default(false)
+  /// Run per-target exposure dorks (inurl:.env, filetype:sql, Index of…).
+  dorkExposure  Boolean    @default(false)
+  /// Hunt downloadable data files for the niche (filetype:csv/sql, paste sites).
+  dorkData      Boolean    @default(false)
+  /// Hard cap on search queries for this hunt (engines rate-limit).
+  dorkBudget    Int        @default(30)
+  /// Consume matching DiscoveredAsset rows for this hunt's preset.
+  useAssetIndex Boolean    @default(false)
+  /// Stop auto-arming after this many consecutive campaigns without access proof.
+  stopAfterFailedProofs Int @default(5)
+  summary    String?
+  error      String?
+  createdAt  DateTime     @default(now())
+  targets    HuntTarget[]
+  contactLeads ContactLead[]
+  dorkHits   DorkHit[]
+
+  @@index([creatorId, createdAt])
+}
+
+/// One discovered site inside a VulnHunt.
+model HuntTarget {
+  id         String   @id @default(cuid())
+  huntId     String
+  hunt       VulnHunt @relation(fields: [huntId], references: [id], onDelete: Cascade)
+  url        String
+  hostname   String
+  verified   Boolean  @default(false)
+  // Classification / wall note, e.g. "CASINO", "Cloudflare wall"
+  verifyNote String?
+  /// Primary website scan (legacy compatibility). All scans also appear in HuntScan.
+  scanId     String?
+  // DISCOVERED | VERIFIED | SCANNING | DONE | ERROR
+  status     String   @default("DISCOVERED")
+  // AI | SEARCH | SHODAN | TARGETED | SWEEP | INTERNETDB
+  discoverySource String @default("AI")
+  // Ray | Jupyter | Ollama | vLLM/TGI | Triton | MLflow | ... when known.
+  serviceType String?
+  createdAt  DateTime @default(now())
+  /// Normalized discovery row this target came from, when applicable.
+  assetId    String?
+  asset      DiscoveredAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  scan       Scan?    @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  scans      HuntScan[]
+
+  @@index([huntId])
+  @@index([assetId])
+}
+
+/// One normalized, deduplicated host:port candidate from passive discovery.
+/// Sources are labels only; the evidence column is a short, non-secret summary.
+model DiscoveredAsset {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// hostname:port, or ip:port when no hostname is known.
+  identityKey String
+  hostname    String?
+  ip          String?
+  port        Int
+  /// http | https | tcp
+  protocol    String?
+  /// Normalized service family, e.g. MongoDB, Redis, Elasticsearch, HTTP.
+  service     String?
+  product     String?
+  banner      String?
+  /// JSON array of source labels (CT, INTERNETDB, SEARCH, ...).
+  sources     String   @default("[]")
+  sourceCount Int      @default(1)
+  /// 0-100 confidence based on source quality, not exploit proof.
+  confidence  Int      @default(40)
+  /// CANDIDATE | VERIFIED | ACCESS_PROVEN | DATA_READ | DUMPED | PARTIAL | STALE
+  status      String   @default("CANDIDATE")
+  evidence    String?
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  huntTargets HuntTarget[]
+
+  @@unique([ownerId, identityKey])
+  @@index([ownerId, service, port])
+  @@index([ownerId, lastSeenAt])
+}
+
+/// Explicit many-scan association for a hunt target (website + AI/GPU + LLM).
+model HuntScan {
+  id           String     @id @default(cuid())
+  huntTargetId String
+  huntTarget   HuntTarget @relation(fields: [huntTargetId], references: [id], onDelete: Cascade)
+  scanId       String
+  scan         Scan       @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  // WEBSITE | AIINFRA | LLM | DORK
+  purpose      String
+  // RUNNING | DONE | ERROR
+  status       String     @default("RUNNING")
+  createdAt    DateTime   @default(now())
+
+  @@unique([scanId])
+  @@index([huntTargetId, purpose])
+}
+
+/// One search-engine result for a hunt, so work is deduped and auditable.
+model DorkHit {
+  id        String   @id @default(cuid())
+  huntId    String?
+  hunt      VulnHunt? @relation(fields: [huntId], references: [id], onDelete: Cascade)
+  url       String
+  hostname  String
+  /// ddg | bing
+  engine    String
+  query     String
+  // DISCOVERY | EXPOSURE | DATA
+  kind      String
+  niche     String?
+  fileType  String?
+  snippet   String?
+  // DATA hits: whether we downloaded and parsed the file.
+  fetched   Boolean  @default(false)
+  bytes     Int?
+  findings  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([huntId, url])
+  @@index([huntId, kind])
+}
+
+/// One scraped or extracted contact from a CONTACT hunt.
+model ContactLead {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  huntId      String?
+  hunt        VulnHunt? @relation(fields: [huntId], references: [id], onDelete: SetNull)
+  orgName     String
+  orgUrl      String
+  /// Niche label, e.g. "Saudi aesthetic clinics" — free-form.
+  niche       String
+  /// EMAIL | WHATSAPP | INSTAGRAM | TIKTOK | PHONE
+  contactType String
+  value       String
+  /// Optional person name when present (e.g. from signature/footer).
+  personName  String?
+  /// SCRAPED (public page) | EXTRACTED (customer data via exploit).
+  source      String
+  /// Evidence trail: URL found on, or exploit run id.
+  evidence    String?
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, value, contactType])
+  @@index([userId])
+  @@index([huntId])
+}
+
+/// Password-protected customer share link for a completed scan.
+model ScanShare {
+  id           String    @id @default(cuid())
+  scanId       String    @unique
+  scan         Scan      @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  token        String    @unique
+  passwordHash String
+  expiresAt    DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([token])
+}
+
+model Alert {
+  id        String   @id @default(cuid())
+  // Optional (legacy alerts may have no target)
+  targetId  String?
+  target    Target?  @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  userId    String?
+  scanId    String?
+  // CRITICAL | HIGH | MEDIUM | LOW | INFO
+  severity  String
+  // NEW_FINDING | RISK_INCREASE | SCAN_FAILED
+  kind      String   @default("NEW_FINDING")
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([targetId])
+  @@index([userId])
+  @@index([read])
+}
+
+model Finding {
+  id          String   @id @default(cuid())
+  scanId      String
+  scan        Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  title       String
+  // CRITICAL | HIGH | MEDIUM | LOW | INFO
+  severity    String
+  category    String
+  description String
+  evidence    String?
+  remediation String?
+  // JSON-encoded array of reference URLs/strings.
+  references  String?
+  createdAt   DateTime @default(now())
+  exploitRuns ExploitRun[]
+  bugBountyReports BugBountyReport[]
+
+  @@index([scanId])
+}
+
+/// One armed exploit run — the audit trail for active exploitation.
+model ExploitRun {
+  id          String    @id @default(cuid())
+  findingId   String
+  finding     Finding   @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  scanId      String
+  scan        Scan      @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // SQLI | XSS | SHELLSHOCK | HEARTBLEED | RUNPOD | LLM
+  kind        String
+  // RUNNING | DONE | ERROR
+  status      String    @default("RUNNING")
+  success     Boolean   @default(false)
+  // DETECTED | VALIDATED | DATA_ACCESSED | CODE_EXECUTED | PERSISTED
+  outcome     String    @default("DETECTED")
+  // Optional side effects to disclose in the audit trail.
+  sideEffects String?
+  /// Whether post-exploitation persistence is permitted.
+  persistence Boolean   @default(false)
+  /// Whether a bounded database dump should follow a successful SQLi.
+  autoDump    Boolean   @default(false)
+  /// Whether a bug-bounty draft is generated automatically.
+  autoReport  Boolean   @default(true)
+  target      String
+  /// Full exploit evidence (may include unredacted secrets when storeSecrets).
+  evidence    String?
+  /// Sidecar listener token when a reverse shell was attached.
+  listenerToken String?
+  /// Opt-in: keep unredacted Heartbleed secrets in the run evidence.
+  storeSecrets Boolean   @default(false)
+  /// AI-generated suggested next actions (pen-test guidance).
+  advice      String?
+  error       String?
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([scanId])
+  @@index([userId])
+  @@index([findingId, createdAt])
+  bugBountyReports BugBountyReport[]
+  backdoorAccesses BackdoorAccess[]
+}
+
+/// An immutable, operator-approved offensive action. Raw credentials never
+/// belong in planJson: plans reference SecretArtifact IDs instead.
+model ExploitCampaign {
+  id               String    @id @default(cuid())
+  creatorId        String
+  findingId        String
+  scanId           String
+  kind             String
+  connector        String
+  target           String
+  status           String    @default("AWAITING_APPROVAL")
+  planJson         String
+  /// Canonical content hash. Active-plan deduplication is application enforced
+  /// so completed/cancelled history does not permanently reserve a retry.
+  planHash         String
+  approvedById     String?
+  approvedAt       DateTime?
+  expiresAt        DateTime
+  /// Plant a persistent admin artefact (webshell/plugin/reverse shell) after proof.
+  persistence      Boolean   @default(false)
+  /// Dump credential-bearing tables after a successful SQLi proof.
+  autoDump         Boolean   @default(false)
+  storeSecrets     Boolean   @default(false)
+  autoReport       Boolean   @default(false)
+  operationBudget  Int       @default(1)
+  operationsUsed   Int       @default(0)
+  commandBudget    Int       @default(5)
+  commandsUsed     Int       @default(0)
+  responseBytesUsed Int      @default(0)
+  responseByteCap  Int       @default(8000)
+  leaseUntil       DateTime?
+  error            String?
+  createdAt        DateTime  @default(now())
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  steps            CampaignStep[]
+  auditEvents      CampaignAuditEvent[]
+
+  @@index([creatorId, createdAt])
+  @@index([status, leaseUntil])
+  @@index([findingId, createdAt])
+  @@index([planHash])
+}
+
+/// Exactly one consequential action. A run is linked before dispatch so an
+/// interrupted write can be reconciled instead of blindly replayed.
+model CampaignStep {
+  id          String          @id @default(cuid())
+  campaignId  String
+  campaign    ExploitCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  status      String          @default("PREPARED")
+  /// Set only for post-proof operator commands; never part of plan JSON.
+  command     String?
+  runId       String?         @unique
+  createdAt   DateTime        @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  proof       AccessProof?
+
+  @@index([campaignId, status])
+}
+
+/// Typed assertion of demonstrated access. It contains no secret/session/row
+/// material; evidenceRef points to the redacted ExploitRun audit record.
+model AccessProof {
+  id                   String       @id @default(cuid())
+  stepId               String       @unique
+  step                 CampaignStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  runId                String       @unique
+  accessClass          String
+  principalFingerprint String?
+  operation            String
+  resourceAssertion    String
+  challengeHash        String?
+  responseHash         String?
+  evidenceRef          String
+  negativeControl      Boolean      @default(false)
+  accessArtifactId     String?
+  observedAt           DateTime     @default(now())
+
+  @@index([accessArtifactId])
+}
+
+/// Encrypted reusable material produced by verified access. The database never
+/// stores cookies/backdoor secrets in plaintext; metadata is non-secret.
+model AccessArtifact {
+  id               String    @id @default(cuid())
+  userId           String
+  campaignId       String
+  sourceRunId      String
+  sourceProofId    String?
+  provider         String
+  target           String
+  label            String
+  ciphertext       String
+  fingerprint      String
+  metadataJson     String?
+  /// ACTIVE | EXPIRED | BURNED
+  status           String    @default("ACTIVE")
+  expiresAt        DateTime?
+  lastVerifiedAt   DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId, status])
+  @@index([campaignId, provider])
+}
+
+/// AES-256-GCM envelope for explicitly supplied credentials. Encryption keys
+/// come from server configuration, never this database or campaign plan JSON.
+model SecretArtifact {
+  id          String    @id @default(cuid())
+  campaignId  String
+  userId      String
+  provider    String
+  fingerprint String
+  ciphertext  String
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([campaignId])
+  @@index([userId, provider, fingerprint])
+}
+
+/// Publicly reachable secret detected in authorized target-derived material.
+model HarvestedSecret {
+  id               String    @id @default(cuid())
+  userId           String
+  scanId           String?
+  sourceUrl        String
+  detectorId       String
+  provider         String
+  label            String
+  type             String
+  masked           String
+  fingerprint      String
+  ciphertext       String
+  /// UNVALIDATED | ACTIVE | INACTIVE | UNKNOWN | SKIPPED
+  validationStatus String    @default("UNVALIDATED")
+  validationDetail String?
+  /// Optional EVM derivation/read-only balance enrichment.
+  chain            String?
+  address          String?
+  balance          String?
+  balanceCheckedAt DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([userId, detectorId, fingerprint])
+  @@index([userId, createdAt])
+  @@index([scanId])
+}
+
+/// Normalized, deduplicated credential inventory derived from dumps and vault rows.
+model LootCredential {
+  id               String   @id @default(cuid())
+  userId           String
+  /// LOGIN | API_KEY | WALLET | CONNECTION | OTHER
+  kind             String
+  login            String?
+  label            String
+  provider         String
+  secretCipher     String
+  fingerprint      String
+  masked           String
+  sourceUrl        String
+  /// HARVEST | DUMP | DARKWEB | GIT | FILE
+  sourceKind       String
+  sourceId         String?
+  preset           String?
+  /// Detector id used for read-only provider validation (nullable for legacy rows).
+  detectorId       String?
+  validationStatus String   @default("UNVALIDATED")
+  validationDetail String?
+  lastCheckedAt    DateTime?
+  /// Heuristic confidence from provenance + validation, separate from value.
+  confidence       Int      @default(20)
+  /// Number of distinct recordings merged into this row.
+  sourceCount      Int      @default(1)
+  seenCount        Int      @default(1)
+  firstSeenAt      DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+  /// Detected hash algorithm label (cracking candidate); null for plaintext secrets.
+  hashType         String?
+  /// NONE | QUEUED | CRACKED
+  crackStatus      String   @default("NONE")
+  crackedMasked    String?
+  crackItems       CrackItem[]
+
+  @@unique([userId, kind, fingerprint])
+  @@index([userId, lastSeenAt])
+  @@index([userId, kind])
+}
+
+/// One bounded hash-cracking job executed by the cracker sidecar (hashcat).
+model CrackJob {
+  id             String   @id @default(cuid())
+  userId         String
+  /// CREDENTIAL | MANUAL
+  source         String   @default("CREDENTIAL")
+  /// hashcat mode number (-m) and human label.
+  mode           Int
+  hashType       String
+  /// DICT | DICT_RULES | MASK | HYBRID
+  attack         String   @default("DICT_RULES")
+  strategyJson   String   @default("{}")
+  // QUEUED | RUNNING | DONE | PARTIAL | ERROR | CANCELLED
+  status         String   @default("QUEUED")
+  itemCount      Int      @default(0)
+  crackedCount   Int      @default(0)
+  budgetSeconds  Int      @default(120)
+  progressJson   String?
+  sidecarJobId   String?
+  error          String?
+  createdAt      DateTime @default(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  items          CrackItem[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+/// One hash inside a CrackJob. Raw hash/plaintext are vault-encrypted; only masks
+/// are returned in list responses until an explicit reveal.
+model CrackItem {
+  id              String   @id @default(cuid())
+  jobId           String
+  job             CrackJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId          String
+  credentialId    String?
+  credential      LootCredential? @relation(fields: [credentialId], references: [id], onDelete: SetNull)
+  label           String
+  hashType        String
+  hashCipher      String
+  hashMasked      String
+  fingerprint     String
+  // PENDING | CRACKED | EXHAUSTED | ERROR
+  status          String   @default("PENDING")
+  plaintextCipher String?
+  plaintextMasked String?
+  crackedAt       DateTime?
+  error           String?
+  createdAt       DateTime @default(now())
+
+  @@unique([jobId, fingerprint])
+  @@index([userId])
+  @@index([credentialId])
+}
+
+/// Read-only on-chain enrichment snapshot for one address (tokens, USD, EIP-7702).
+model WalletSnapshot {
+  id             String   @id @default(cuid())
+  userId         String
+  /// evm | solana | btc | tron
+  chain          String
+  address        String
+  nativeBalance  String?
+  nativeUsd      String?
+  tokensJson     String   @default("[]")
+  totalUsd       String?
+  /// EIP-7702 delegate address when the account code is a delegation designator.
+  delegatedTo    String?
+  approvalsJson  String?
+  approvalsNote  String?
+  notesJson      String   @default("[]")
+  checkedAt      DateTime @default(now())
+  /// MANUAL | SECRET | DERIVED
+  source         String   @default("MANUAL")
+  sourceId       String?
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, chain, address])
+  @@index([userId, checkedAt])
+}
+
+model CampaignAuditEvent {
+  id          String          @id @default(cuid())
+  campaignId  String
+  campaign    ExploitCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  actorUserId String?
+  action      String
+  detail      String?
+  createdAt   DateTime        @default(now())
+
+  @@index([campaignId, createdAt])
+}
+
+/// Public callback hits from armed exploits (XSS cookie exfil, shell callbacks).
+model ExploitCallback {
+  id          String    @id @default(cuid())
+  token       String
+  kind        String
+  sourceIp    String?
+  payload     String?
+  createdAt   DateTime  @default(now())
+
+  @@index([token])
+}
+
+// Marketing quote / security-audit requests + newsletter opt-ins
+model LeadInquiry {
+  id              String   @id @default(cuid())
+  name            String
+  email           String
+  phone           String?
+  company         String?
+  // AUDIT | QUOTE | GENERAL
+  kind            String   @default("AUDIT")
+  message         String?
+  newsletterOptIn Boolean  @default(false)
+  // NEW | CONTACTED | CLOSED
+  status          String   @default("NEW")
+  createdAt       DateTime @default(now())
+
+  @@index([email])
+  @@index([createdAt])
+  @@index([status])
+}
+
+/// Bug bounty / disclosure report generated from an exploit-grade finding or
+/// a successful exploit run. DRAFT → REPORTED (marked after disclosure).
+model BugBountyReport {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  findingId   String?
+  finding     Finding?  @relation(fields: [findingId], references: [id], onDelete: SetNull)
+  exploitRunId String?
+  exploitRun  ExploitRun? @relation(fields: [exploitRunId], references: [id], onDelete: SetNull)
+  scanId      String?
+  scan        Scan?     @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  title       String
+  // CRITICAL | HIGH | MEDIUM | LOW
+  severity    String
+  // e.g. SQL Injection, XSS, Subdomain Takeover, ...
+  vulnClass   String
+  target      String
+  asset       String?
+  description String
+  reproSteps  String
+  impact      String
+  remediation String
+  evidence    String?
+  references  String?
+  // DRAFT | REPORTED | DISMISSED
+  status      String    @default("DRAFT")
+  reportedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@index([findingId])
+}
+
+/// Retained access planted by a successful exploit (webshell, cron callback).
+model BackdoorAccess {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exploitRunId String?
+  exploitRun  ExploitRun? @relation(fields: [exploitRunId], references: [id], onDelete: SetNull)
+  scanId      String?
+  scan        Scan?     @relation(fields: [scanId], references: [id], onDelete: SetNull)
+  target      String
+  // WEBSHELL | PLUGIN | REVERSE_SHELL | WP_ADMIN | CRON
+  kind        String
+  /// URL / cron line / credential reference.
+  path        String
+  /// Secret required to use the backdoor (never shown in full in the UI).
+  secret      String
+  // ACTIVE | BURNED
+  status      String    @default("ACTIVE")
+  lastCheckedAt DateTime?
+  /// TTL after which an unremoved artefact is stale and must be reconciled.
+  expiresAt   DateTime?
+  /// Set only when removal was confirmed, not merely requested.
+  cleanupVerifiedAt DateTime?
+  /// Exact removal descriptor (JSON, e.g. command to unlink the planted file).
+  removeOperation String?
+  note        String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, status])
+  @@index([exploitRunId])
+}
+
+// Per-customer CRM leads (Agency plan)
+model BusinessLead {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // INBOUND | SCAN | MANUAL | JOBS
+  source            String
+  // NEW | CONTACTED | QUALIFIED | WON | LOST
+  status            String   @default("NEW")
+  name              String?
+  email             String?
+  phone             String?
+  company           String?
+  website           String?
+  notes             String?
+  scanId            String?
+  targetId          String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, createdAt])
+}
+
+/// One bounded database dump extracted through a confirmed SQL injection.
+model SqlDump {
+  id             String    @id @default(cuid())
+  userId         String
+  scanId         String?
+  findingId      String?
+  runId          String?
+  target         String
+  database       String
+  // SQL | MONGO | ELASTIC | REDIS
+  kind           String    @default("SQL")
+  // CREDENTIALS_ONLY | FULL | SCHEMA (SQL only)
+  profile        String    @default("CREDENTIALS_ONLY")
+  // RUNNING | DONE | PARTIAL | ERROR
+  status         String    @default("RUNNING")
+  /// Cap that stopped a partial extraction (null when complete).
+  truncatedReason String?
+  error          String?
+  // Non-secret metadata: [{ name, rows, columns, bytes }]
+  tablesJson     String    @default("[]")
+  totalTables    Int       @default(0)
+  totalRows      Int       @default(0)
+  credentialRows Int       @default(0)
+  bytes          Int       @default(0)
+  checksum       String?
+  createdAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  @@index([userId, createdAt])
+  @@index([runId])
+}
+
+/// One normalised audience question from an approved research source.
+model SeoQuestion {
+  id                String    @id @default(cuid())
+  creatorId         String
+  text              String
+  fingerprint       String
+  language          String    @default("en")
+  region            String    @default("GLOBAL")
+  // STACK_EXCHANGE | HACKER_NEWS | KEYWORD_PLANNER | MANUAL | EDITORIAL_SEED
+  sourceKind        String
+  sourceUrl         String?
+  sourceTitle       String?
+  sourcePublishedAt DateTime?
+  /// Raw provider signal, never presented as search volume.
+  signal            Int       @default(0)
+  score             Int       @default(0)
+  // QUEUED | RUNNING | USED | SKIPPED
+  status            String    @default("QUEUED")
+  clusterKey        String?
+  notes             String?
+  articleId         String?
+  firstSeenAt       DateTime  @default(now())
+  lastSeenAt        DateTime  @default(now())
+
+  @@unique([creatorId, fingerprint, language, region])
+  @@index([creatorId, status, score])
+  @@index([creatorId, clusterKey])
+}
+
+/// Imported Google Keyword Planner metrics. Competition is advertising
+/// competition, not organic SEO difficulty.
+model SeoKeywordMetric {
+  id                 String   @id @default(cuid())
+  creatorId          String
+  keyword            String
+  normalized         String
+  language           String   @default("en")
+  region             String   @default("GLOBAL")
+  avgMonthlySearches Int?
+  volumeRange        String?
+  competition        String?
+  competitionIndex   Int?
+  lowBidMicros       Int?
+  highBidMicros      Int?
+  rawJson            String   @default("{}")
+  importedAt         DateTime @default(now())
+
+  @@unique([creatorId, normalized, language, region])
+  @@index([creatorId, importedAt])
+}
+
+/// A fetched, official evidence page used to ground generated articles.
+model SeoEvidenceSource {
+  id           String    @id @default(cuid())
+  url          String
+  canonicalUrl String    @unique
+  title        String
+  publisher    String
+  publishedAt  DateTime?
+  fetchedAt    DateTime?
+  // PENDING | READY | ERROR
+  status       String    @default("PENDING")
+  contentHash  String?
+  excerpt      String?
+  contentType  String?
+  error        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, fetchedAt])
+}
+
+/// Editorial article shell. Content lives in immutable versions.
+model SeoArticle {
+  id               String              @id @default(cuid())
+  creatorId        String
+  questionId       String?
+  slug             String              @unique
+  // GUIDE | COMPARISON | THREAT_BRIEF
+  kind             String              @default("GUIDE")
+  language         String              @default("en")
+  region           String              @default("GLOBAL")
+  // DRAFT | REVIEW | PUBLISHED | ARCHIVED
+  status           String              @default("DRAFT")
+  currentVersion   Int                 @default(0)
+  qualityScore     Int                 @default(0)
+  autoPublished    Boolean             @default(false)
+  publishedAt      DateTime?
+  scheduledFor     DateTime?
+  lastReviewedAt   DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  versions         SeoArticleVersion[]
+  placements       SeoPlacement[]
+
+  @@index([status, publishedAt])
+  @@index([creatorId, status])
+  @@index([kind, status])
+}
+
+/// Immutable article revision. Every publish/edit creates a new numbered row.
+model SeoArticleVersion {
+  id             String   @id @default(cuid())
+  articleId      String
+  article        SeoArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  versionNumber  Int
+  title          String
+  description    String
+  directAnswer   String
+  primaryKeyword String
+  keywordsJson   String   @default("[]")
+  blocksJson     String   @default("[]")
+  sourcesJson    String   @default("[]")
+  claimsJson     String   @default("[]")
+  qualityJson    String   @default("{}")
+  model          String?
+  promptVersion  String?
+  contentHash    String
+  createdAt      DateTime @default(now())
+
+  @@unique([articleId, versionNumber])
+  @@index([articleId, createdAt])
+}
+
+/// Global-English research and publishing cadence. One row per admin.
+model SeoSchedule {
+  id                     String    @id @default(cuid())
+  userId                 String    @unique
+  enabled                Boolean   @default(false)
+  timezone               String    @default("UTC")
+  researchIntervalMinutes Int      @default(720)
+  dailyCandidateCap      Int       @default(10)
+  dailyPublishCap        Int       @default(1)
+  sourceQueryCap         Int       @default(4)
+  aiDailyCallCap         Int       @default(20)
+  publishWindowStartHour Int       @default(9)
+  publishWindowEndHour   Int       @default(18)
+  lastResearchAt         DateTime?
+  nextResearchAt         DateTime?
+  lastPublishAt          DateTime?
+  nextPublishAt          DateTime?
+  lastError              String?
+  stopReason             String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([enabled, nextResearchAt])
+  @@index([enabled, nextPublishAt])
+}
+
+/// One bounded automation attempt with metrics and an error trail.
+model SeoRun {
+  id             String    @id @default(cuid())
+  creatorId      String
+  scheduleId     String?
+  // COLLECT | EVIDENCE | GENERATE | PUBLISH
+  kind           String
+  status         String    @default("RUNNING")
+  leaseUntil     DateTime
+  attempts       Int       @default(1)
+  metricsJson    String    @default("{}")
+  error          String?
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  @@index([creatorId, kind, startedAt])
+  @@index([status, leaseUntil])
+}
+
+/// Manual off-site placement packs. Nothing is posted automatically.
+model SeoPlacement {
+  id           String      @id @default(cuid())
+  articleId    String
+  article      SeoArticle  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  creatorId    String
+  platform     String
+  // DRAFT | PLANNED | PUBLISHED | REJECTED
+  status       String      @default("DRAFT")
+  targetUrl    String?
+  placementUrl String?
+  utmCampaign  String
+  draftText    String
+  notes        String?
+  publishedAt  DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([creatorId, status])
+  @@index([articleId])
+}
+
+/// Append-only editorial and automation audit trail.
+model SeoAuditEvent {
+  id        String   @id @default(cuid())
+  actorId   String?
+  articleId String?
+  runId     String?
+  action    String
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([articleId, createdAt])
+  @@index([runId, createdAt])
+}
+
+/// Recurring auto-hunt: runs the existing hunt engine on an interval with caps.
+model HuntSchedule {
+  id              String    @id @default(cuid())
+  userId          String
+  label           String
+  keywords        String?
+  /** Explicit hostnames/URLs; when set, discovery is bypassed. */
+  targets         String?
+  dorkPreset      String?
+  // WEBSITE | INFRA | BOTH
+  mode            String    @default("BOTH")
+  autoScan        Boolean   @default(true)
+  autoHack        Boolean   @default(true)
+  persistence     Boolean   @default(false)
+  autoDump        Boolean   @default(true)
+  reportMode      String    @default("HACK")
+  maxTargets      Int       @default(5)
+  exploitBudget   Int       @default(4)
+  /// Consume matching DiscoveredAsset rows for this schedule's preset.
+  useAssetIndex   Boolean   @default(false)
+  /// Stop auto-arming after this many consecutive campaigns without proof.
+  stopAfterFailedProofs Int @default(5)
+  // Minutes between runs (60..1440).
+  intervalMinutes Int       @default(360)
+  // Hard cap on automatic runs per UTC day.
+  dailyRunCap     Int       @default(4)
+  // Stop starting new runs once the day reached these counts (0 = disabled).
+  dailyCredentialTarget Int @default(0)
+  dailyDumpTarget       Int @default(0)
+  /// Why the schedule stopped for today (cap or value target).
+  stopReason      String?
+  enabled         Boolean   @default(true)
+  lastRunAt       DateTime?
+  nextRunAt       DateTime?
+  lastHuntId      String?
+  createdAt       DateTime  @default(now())
+
+  @@index([userId, enabled, nextRunAt])
+}
+
+/// One automatic wallet sweep attempt (native coin or token transfer to the operator wallet).
+model SweepJob {
+  id              String    @id @default(cuid())
+  userId          String
+  secretId        String?
+  chain           String
+  address         String
+  derivationPath  String    @default("")
+  asset           String
+  assetType       String    @default("NATIVE")
+  tokenContract   String?
+  amountRaw       String?
+  amountFormatted String?
+  usd             String?
+  destination     String?
+  // PLANNED | SENT | CONFIRMED | FAILED | SKIPPED
+  status          String    @default("PLANNED")
+  reason          String?
+  txHash          String?
+  explorerUrl     String?
+  error           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  sentAt          DateTime?
+  confirmedAt     DateTime?
+
+  @@unique([userId, chain, address, asset])
+  @@index([userId, status])
+  @@index([userId, createdAt])
+}
+
+/// Raw stealer-log artifacts (wallet files, cookies, screenshots, ...) kept vault-encrypted.
+model StealerArtifact {
+  id           String   @id @default(cuid())
+  userId       String
+  botId        String
+  sectionKind  Int
+  sectionName  String
+  name         String
+  size         Int
+  dataCipher   String
+  fingerprint  String
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, botId, sectionKind, fingerprint])
+  @@index([userId, botId])
+  @@index([userId, sectionKind])
+}

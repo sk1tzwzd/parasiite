@@ -1,0 +1,206 @@
+# PARASIITE on the shared EC2 box.
+# Joins the external "edge" network so edge-caddy can reverse_proxy by name.
+# Does NOT publish host ports ΓÇö only reachable via Caddy.
+
+services:
+  parasiite-scanner:
+    build:
+      context: ./docker/scanner-tools
+    container_name: parasiite-scanner
+    restart: unless-stopped
+    environment:
+      # Async job model (start + poll) means no client HTTP timeout gates these,
+      # so give a broad Nuclei/SQLMap run comfortable headroom above the ~390s a
+      # full template set takes here. The app's per-job wait ceiling sits above.
+      - NUCLEI_TIMEOUT_SEC=600
+      - SQLMAP_TIMEOUT_SEC=600
+      - SCANNER_MAX_CONCURRENCY=3
+      - SCANNER_TOOLS_TOKEN=${SCANNER_TOOLS_TOKEN:-}
+      - PARASIITE_LAB_HOSTS=${PARASIITE_LAB_HOSTS:-ftp.hacklab,mongo.hacklab,mysql.hacklab,dvwa.hacklab,wp.hacklab,ray.hacklab,jupyter.hacklab,docker.hacklab,ollama.hacklab,redis.hacklab,postgres.hacklab,elastic.hacklab,minio.hacklab,ssh.hacklab,hacklab-ray,hacklab-wordpress,hacklab-dvwa,hacklab-mysql,hacklab-jupyter,hacklab-docker,hacklab-ollama}
+    # Internal API (8090) + published reverse-shell listener ports for armed exploits.
+    # 4444 = Shellshock connect-back, 4445 = RunPod/Jupyter connect-back.
+    expose:
+      - "8090"
+    ports:
+      - "4444:4444"
+      - "4445:4445"
+    # Sized for a 2 vCPU / 4 GiB box (plus 4 GiB swap): scanner is bursty, app is steady.
+    mem_limit: 1536m
+    mem_reservation: 512m
+    cpus: "1.5"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8090/health', timeout=4)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 40s
+    networks:
+      - edge
+      # SQLMap must reach explicitly authorized lab fixtures; production traffic
+      # still reaches the sidecar only over edge.
+      - hacklab
+
+  parasiite-cracker:
+    # Bounded hashcat jobs (CPU OpenCL) behind an internal HTTP API. No host ports.
+    build:
+      context: ./docker/cracker
+    container_name: parasiite-cracker
+    restart: unless-stopped
+    environment:
+      - SCANNER_TOOLS_TOKEN=${SCANNER_TOOLS_TOKEN:-}
+      - CRACK_MAX_BUDGET_SEC=${CRACK_MAX_BUDGET_SEC:-1800}
+      - CRACK_MAX_HASHES=${CRACK_MAX_HASHES:-500}
+      - OMP_NUM_THREADS=1
+    expose:
+      - "8091"
+    # Deliberately small so cracking never starves the app/scanner on a 2 vCPU box.
+    mem_limit: 1024m
+    mem_reservation: 256m
+    cpus: "0.75"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8091/health', timeout=4)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 20s
+    networks:
+      - edge
+
+  parasiite-tor:
+    # Local HTTP CONNECT proxy to the Tor network for the dark-web secret sweep.
+    # Internal only: no host ports. Tor takes ~1-2 minutes to bootstrap.
+    image: dperson/torproxy
+    container_name: parasiite-tor
+    restart: unless-stopped
+    mem_limit: 256m
+    networks:
+      - edge
+
+  parasiite-browser:
+    # Headless Chromium with a CDP endpoint for bounded XSS verification.
+    # Internal only: no host ports. Fresh profile per page; no persistent state.
+    image: zenika/alpine-chrome
+    container_name: parasiite-browser
+    restart: unless-stopped
+    command: ["--no-sandbox", "--disable-gpu", "--remote-debugging-address=0.0.0.0", "--remote-debugging-port=9222"]
+    mem_limit: 512m
+    networks:
+      - edge
+      # Lab fixtures (dvwa.hacklab etc.) must be reachable by the verifier.
+      - hacklab
+
+  parasiite-app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_GA_ID: ${NEXT_PUBLIC_GA_ID:-}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    container_name: parasiite-app
+    restart: unless-stopped
+    depends_on:
+      parasiite-scanner:
+        condition: service_started
+      parasiite-cracker:
+        condition: service_started
+    mem_limit: 1280m
+    mem_reservation: 512m
+    cpus: "1.0"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 40s
+    environment:
+      - NODE_ENV=production
+      - HOSTNAME=0.0.0.0
+      - PORT=3000
+      - DATABASE_URL=file:/app/data/prod.db
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      # Anthropic-compatible base URL (e.g. DeepSeek: https://api.deepseek.com/anthropic)
+      - ANTHROPIC_BASE_URL=${ANTHROPIC_BASE_URL:-}
+      # Required for identity-linked Anthropic API keys (sent as anthropic-workspace-id)
+      - ANTHROPIC_WORKSPACE_ID=${ANTHROPIC_WORKSPACE_ID:-}
+      - CLAUDE_MODEL=${CLAUDE_MODEL:-deepseek-chat}
+      - AUTH_SECRET=${AUTH_SECRET}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@parasiite.local}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - SEED_DEMO=${SEED_DEMO:-0}
+      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+      - NEXT_PUBLIC_GA_ID=${NEXT_PUBLIC_GA_ID:-}
+      - ADZUNA_APP_ID=${ADZUNA_APP_ID:-}
+      - ADZUNA_APP_KEY=${ADZUNA_APP_KEY:-}
+      - ADZUNA_COUNTRY=${ADZUNA_COUNTRY:-gb}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+      - STRIPE_PRICE_OPS_MONTHLY=${STRIPE_PRICE_OPS_MONTHLY:-}
+      - STRIPE_PRICE_OPS_YEARLY=${STRIPE_PRICE_OPS_YEARLY:-}
+      - STRIPE_PRICE_AGENCY_MONTHLY=${STRIPE_PRICE_AGENCY_MONTHLY:-}
+      - STRIPE_PRICE_AGENCY_YEARLY=${STRIPE_PRICE_AGENCY_YEARLY:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - EMAIL_FROM=${EMAIL_FROM:-PARASIITE <alerts@parasiite.local>}
+      - SENTRY_DSN=${SENTRY_DSN:-}
+      - SENTRY_RELEASE=${SENTRY_RELEASE:-parasiite@0.1.0}
+      # Editorial research/publishing is off unless both this and the admin
+      # schedule are enabled. It uses the same analysis-engine credentials.
+      - SEO_CONTENT_ENABLED=${SEO_CONTENT_ENABLED:-0}
+      - SEO_MODEL=${SEO_MODEL:-}
+      - SCANNER_TOOLS_URL=${SCANNER_TOOLS_URL:-http://parasiite-scanner:8090}
+      - SCANNER_TOOLS_TOKEN=${SCANNER_TOOLS_TOKEN:-}
+      # Hash-cracking sidecar (hashcat over CPU OpenCL). Unset = cracking disabled.
+      - CRACKER_URL=${CRACKER_URL:-http://parasiite-cracker:8091}
+      # 32-byte base64 key for explicitly approved credential envelopes; no plaintext fallback.
+      - PARASIITE_VAULT_KEY=${PARASIITE_VAULT_KEY:-}
+      # Read-only JSON-RPC used only for harvested EVM wallet balance lookup.
+      - EVM_RPC_URL=${EVM_RPC_URL:-https://ethereum-rpc.publicnode.com}
+      # Tor HTTP proxy for the opt-in dark-web secret sweep (Ahmia + onion reads).
+      - TOR_HTTP_PROXY=${TOR_HTTP_PROXY:-http://parasiite-tor:8118}
+      # Headless Chromium CDP endpoint for bounded XSS verification.
+      - BROWSER_CDP_URL=${BROWSER_CDP_URL:-http://parasiite-browser:9222}
+      # Armed exploits: public URL for exfil callbacks + reverse-shell callback host
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://localhost:3000}
+      - SCANNER_CALLBACK_HOST=${SCANNER_CALLBACK_HOST:-}
+      # Passive AI/GPU infra discovery for hunts (optional; falls back to a port sweep).
+      - SHODAN_API_KEY=${SHODAN_API_KEY:-}
+      - SHODAN_HUNT_QUERY=${SHODAN_HUNT_QUERY:-}
+      # Exact lab hostnames allowed to resolve to private docker IPs.
+      - PARASIITE_LAB_HOSTS=${PARASIITE_LAB_HOSTS:-ftp.hacklab,mongo.hacklab,mysql.hacklab,dvwa.hacklab,wp.hacklab,ray.hacklab,jupyter.hacklab,docker.hacklab,ollama.hacklab,redis.hacklab,postgres.hacklab,elastic.hacklab,minio.hacklab,ssh.hacklab,hacklab-ray,hacklab-wordpress,hacklab-dvwa,hacklab-mysql,hacklab-jupyter,hacklab-docker,hacklab-ollama}
+      # Solo operator mode: hide customer/billing chrome and surface only the hunting workflow.
+      - SOLO_MODE=${SOLO_MODE:-1}
+    volumes:
+      - parasiite-data:/app/data
+    networks:
+      - edge
+      - hacklab
+
+  caddy:
+    image: caddy:2
+    container_name: parasiite-caddy
+    restart: unless-stopped
+    depends_on:
+      - parasiite-app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - ACME_EMAIL=${ACME_EMAIL:-admin@parasiite.local}
+    mem_limit: 256m
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - edge
+
+volumes:
+  parasiite-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  edge:
+    name: edge
+  hacklab:
+    external: true
+    name: hacklab_default

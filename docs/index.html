@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PARASIITE — self-hosted offensive security console</title>
+<meta name="description" content="PARASIITE is a free, self-hosted offensive security console: scan, prove exploits with typed access proof, harvest loot, crack hashes and track wallets. One command install.">
+<meta property="og:title" content="PARASIITE — self-hosted offensive security console">
+<meta property="og:description" content="Find what's exposed. Prove it's exploitable. 25 certified connectors, 34 exploit modules, encrypted loot vault. Free and self-hosted.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      PARASIITE
+    </a>
+    <nav>
+      <a href="#capabilities">Capabilities</a>
+      <a href="#exploits">Exploits</a>
+      <a href="#how">How it works</a>
+      <a href="docs.html">Docs</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <span class="sp"></span>
+    <a class="btn" href="https://github.com/sk1tzwzd/parasiite" target="_blank" rel="noopener">★ GitHub</a>
+      <a class="btn primary" href="docs.html#install">Install</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap grid">
+    <div>
+      <p class="eyebrow">Self-hosted · Free · One command</p>
+      <h1>Find what's exposed.<br><span class="dim">Prove it's exploitable.</span></h1>
+      <p class="lead">PARASIITE is a self-hosted offensive security console. It maps the attack surface, scans it, proves exploits with typed access proof, then harvests and normalises everything it finds — from one server you control.</p>
+      <div class="cmd"><span class="p">$</span><code>curl -fsSL https://github.com/sk1tzwzd/parasiite/releases/latest/download/install.sh | sudo bash</code></div>
+      <div class="cta-row">
+        <a class="btn primary" href="docs.html">Read the docs →</a>
+        <a class="btn" href="https://github.com/sk1tzwzd/parasiite" target="_blank" rel="noopener">★ GitHub</a>
+        <a class="btn" href="docs.html#exploits">Exploits &amp; connectors</a>
+      </div>
+      <div class="chips">
+        <span>25 certified connectors</span>
+        <span>34 exploit modules</span>
+        <span>8 scan types</span>
+        <span>Encrypted loot vault</span>
+        <span>Yours to host</span>
+      </div>
+    </div>
+    <div class="term">
+      <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>&nbsp;parasiite — campaign</div>
+<pre><span class="mut">$</span> sudo bash install.sh
+<span class="ok">==&gt; PARASIITE is starting</span>
+  Console : https://hack.example.com
+  Admin   : admin@parasiite.local
+
+<span class="mut"># Hacking → Exploit runs</span>
+PREPARE  SQLI_RCE   shop.example.com/product?id=1
+APPROVE  plan 7f3a…  budget 1 op · 32 KB capture
+RUN      re-check admin, scope, plan hash
+PROOF    <span class="ok">HOST_EXECUTION ✓</span>
+         fresh nonce returned with identity output
+LOOT     3 credentials sealed · dump 112 KB
+<span class="mut">REPORT   checksums.sha256 signed ✓</span></pre>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="why">
+  <div class="wrap">
+    <p class="eyebrow">Why PARASIITE</p>
+    <h2>Most breaches start with something the owner already exposed.</h2>
+    <p class="sub">An open database, an unescaped form, an exposed key, a backup nobody deleted. PARASIITE finds those gaps, proves which are actually reachable, and keeps the evidence in one place.</p>
+    <div class="grid4">
+      <div class="card"><div class="ico">✓</div><h3>Proof, not guesses</h3><p>A connector that cannot prove its declared operation fails instead of escalating quietly. Attempts never inflate severity.</p></div>
+      <div class="card"><div class="ico">◎</div><h3>Bounded by design</h3><p>Every campaign carries an operation budget, response-byte cap, wall clock, lease and expiry. Cancellation is cooperative and nothing is replayed blindly.</p></div>
+      <div class="card"><div class="ico">⌂</div><h3>Self-hosted and yours</h3><p>One Docker Compose stack on your own server. SQLite and dumps stay on your disk, your domain gets automatic TLS, no per-seat limits.</p></div>
+      <div class="card"><div class="ico">▦</div><h3>One place for the job</h3><p>Discovery, scanning, exploitation, loot, cracking, wallets, reporting and re-scans in a single console — no tab-hopping between five tools.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="capabilities">
+  <div class="wrap">
+    <p class="eyebrow">What it does</p>
+    <h2>From first signal to proof, loot and report</h2>
+    <p class="sub">Point PARASIITE at a domain, host or scope. It discovers and verifies what is there, scans the vulnerability classes that matter, and only claims access when a bounded campaign proves it.</p>
+    <div class="grid3">
+      <div class="card"><div class="ico">◈</div><h3>Attack-surface discovery</h3><p>Web apps, stores, APIs, admin panels and exposed services. Every candidate is verified live before it is scanned — no blind internet spraying.</p></div>
+      <div class="card"><div class="ico">◉</div><h3>Eight scanner types</h3><p>Code, Website, Dependencies, Passwords, Network, Secrets, AI infrastructure and Cloud storage. SQL injection, XSS, LFI, SSRF, TLS, header and CVE checks with source evidence.</p></div>
+      <div class="card"><div class="ico">➤</div><h3>Proof-of-exploit campaigns</h3><p>Certified connectors execute an approved plan: one command, one row, one file. A typed access proof records what was proven — not just a DONE status.</p></div>
+      <div class="card"><div class="ico">▤</div><h3>Database exposure &amp; dumps</h3><p>Exposed MongoDB, Redis, Elasticsearch, PostgreSQL and MySQL. Bounded, SELECT-only dumps with schema, manifest and credential collection.</p></div>
+      <div class="card"><div class="ico">⚿</div><h3>Secrets and .git recovery</h3><p>API keys, private keys and connection strings from published files, source maps, pastes, onion-index listings and packed .git objects.</p></div>
+      <div class="card"><div class="ico">◆</div><h3>Loot vault and credentials</h3><p>One encrypted, deduplicated inventory for logins, API keys, wallets and SSH keys — with provenance, read-only validation and signed bundle exports.</p></div>
+      <div class="card"><div class="ico">#</div><h3>Hash cracking and wallets</h3><p>Bundled hashcat sidecar for phpass, bcrypt, MySQL, md5crypt, sha-crypt, Django, Drupal and JWT secrets. BIP39, xprv and private-key derivation with read-only balances.</p></div>
+      <div class="card"><div class="ico">▣</div><h3>AI and GPU infrastructure</h3><p>Ray, Jupyter, Docker, Ollama and RunPod takeovers, plus prompt-injection probing of exposed LLM endpoints.</p></div>
+      <div class="card"><div class="ico">▧</div><h3>Reports, digests and auto-hunts</h3><p>Shared and Markdown assessments that separate evidence-backed findings from hardening notes. Daily digests to email, Slack or Telegram. Scheduled hunts that know when to stop.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="exploits">
+  <div class="wrap">
+    <p class="eyebrow">Offensive tooling</p>
+    <h2>25 certified connectors. 34 exploit modules.</h2>
+    <p class="sub">Certified connectors return a typed access proof bound to the exact approved plan: <code>HOST_EXECUTION</code>, <code>APP_ADMIN</code>, <code>DATA_READ</code>, <code>SERVICE_ACCESS</code>. Exploit modules verify a specific weakness with a fresh nonce. Every run is bounded by an operation budget, a lease and an expiry.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Certified connectors</h3>
+        <div class="tags">
+          <span class="tag">SQLI_RCE</span><span class="tag">SQLI_DATA</span><span class="tag">WORDPRESS_ADMIN</span><span class="tag">MYSQL_READ</span><span class="tag">POSTGRES_READ</span><span class="tag">MONGO_READ</span><span class="tag">REDIS_READ</span><span class="tag">ELASTIC_READ</span><span class="tag">LFI_READ</span><span class="tag">RAY_EXEC</span><span class="tag">JUPYTER_EXEC</span><span class="tag">DOCKER_EXEC</span><span class="tag">OLLAMA_HOST</span><span class="tag">SSH_EXEC</span><span class="tag">PANEL_ADMIN</span><span class="tag">G4F_EXEC</span><span class="tag">MCP_PY_EXEC</span><span class="tag">ROLLER_OGNL_RCE</span><span class="tag">WEBMIN_PAM_RCE</span><span class="tag">DAPTIN_OLRIC_CACHE</span><span class="tag">NEMESIIS_RCE</span><span class="tag">REACT2SHELL_RCE</span><span class="tag">WSUS_RCE</span><span class="tag">GRAV_SSTI</span><span class="tag">WPMCP</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Exploit modules</h3>
+        <div class="tags">
+          <span class="tag">SQLI</span><span class="tag">XSS</span><span class="tag">SHELLSHOCK</span><span class="tag">LOG4SHELL</span><span class="tag">HEARTBLEED</span><span class="tag">ETERNALBLUE</span><span class="tag">LFI</span><span class="tag">SSTI</span><span class="tag">XXE</span><span class="tag">SSRF</span><span class="tag">CRLF</span><span class="tag">OPENREDIRECT</span><span class="tag">HOSTHEADER</span><span class="tag">SMUGGLE</span><span class="tag">JWTFORGE</span><span class="tag">SUBDOMTAKEOVER</span><span class="tag">WSUS</span><span class="tag">REACT2SHELL</span><span class="tag">NEMESIIS</span><span class="tag">ROLLER</span><span class="tag">WEBMIN</span><span class="tag">GRAV</span><span class="tag">WPMCP</span><span class="tag">RUNPOD</span><span class="tag">LLM</span><span class="tag">G4F</span><span class="tag">MCPPY</span><span class="tag">OLLAMA</span><span class="tag">JUPYTER</span><span class="tag">DOCKER</span><span class="tag">RAY</span><span class="tag">DBTAKEOVER</span><span class="tag">ADMINPANEL</span><span class="tag">DAPTIN</span><span class="tag">LEAKEDSECRETS</span>
+        </div>
+      </div>
+    </div>
+    <p style="margin-top:22px"><a href="docs.html#exploits">Every connector, its proof and its limits →</a></p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2>Install. Scan. Prove. Keep the evidence.</h2>
+    <div class="grid4">
+      <div class="card"><div class="ico">1</div><h3>Install</h3><p>One command on a fresh Linux box. Docker, secrets, TLS and the admin account are handled for you.</p></div>
+      <div class="card"><div class="ico">2</div><h3>Point at a scope</h3><p>A domain, host, code, manifest, password list or share link. Only what you own or have written permission to test.</p></div>
+      <div class="card"><div class="ico">3</div><h3>Scan and prove</h3><p>Scanners gather evidence. Approved campaigns run bounded exploits and return typed access proof for every boundary crossed.</p></div>
+      <div class="card"><div class="ico">4</div><h3>Harvest and report</h3><p>Credentials are sealed, deduplicated and ranked. Dumps are zipped. Reports and digests are ready to share.</p></div>
+    </div>
+    <div class="card" style="margin-top:22px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+      <div>
+        <h3>Ready on your server in about three minutes.</h3>
+        <p>Linux with Docker (the installer adds it if missing). Optional domain for automatic HTTPS.</p>
+      </div>
+      <div class="cta-row" style="margin-top:0">
+        <a class="btn primary" href="docs.html#install">Install guide →</a>
+        <a class="btn" href="https://github.com/sk1tzwzd/parasiite" target="_blank" rel="noopener">★ Source</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="ai">
+  <div class="wrap">
+    <p class="eyebrow">Optional</p>
+    <h2>PARASIITE AI — bring your own key</h2>
+    <p class="sub">Add an Anthropic, DeepSeek or Kimi key to turn scan evidence into severity-scored findings with copy-paste remediation, draft reports, plan hunts and analyse approved-run evidence. Leave the key empty and every deterministic feature keeps working.</p>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <p class="eyebrow">FAQ</p>
+    <h2>Straight answers</h2>
+    <div class="grid2">
+      <div class="card"><h3>Is PARASIITE free?</h3><p>Yes. It is a standalone self-hosted tool: install it from GitHub on your own server and use every scanner, connector and exploit module.</p></div>
+      <div class="card"><h3>What do I need to run it?</h3><p>A Linux server with Docker (the installer adds it if missing) and about 4 GB of RAM. A domain is optional — give one and Caddy issues the HTTPS certificate automatically.</p></div>
+      <div class="card"><h3>Do I need an AI key?</h3><p>No. Scanning, exploits, proof, loot, cracking and reports all work without one. An Anthropic, DeepSeek or Kimi key switches on AI triage, reporting and hunt planning.</p></div>
+      <div class="card"><h3>What does it actually exploit?</h3><p>25 certified connectors and 34 exploit modules — SQL injection to host command execution, WordPress admin, database reads, Ray, Jupyter, Docker, Ollama, SSH, Webmin, Apache Roller, React2Shell, WSUS and more. See the <a href="docs.html#exploits">docs</a>.</p></div>
+      <div class="card"><h3>Is my data kept on my server?</h3><p>Yes. The database, dumps and the encrypted vault live in a Docker volume on your host. Nothing is sent anywhere unless you enable an optional integration such as an AI key, email or Slack.</p></div>
+      <div class="card"><h3>Does it only scan?</h3><p>No. It hunts and exploits: dork presets, a passive asset index, .git recovery, backup grabs, credential validation, hash cracking, wallet derivation, follow-up commands on proven hosts and opt-in persistence.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" style="text-align:left">
+  <div class="wrap">
+    <h2>Find what's exposed — inside your scope.</h2>
+    <p class="sub">Free, self-hosted and yours. Install it, point it at your scope and keep the evidence.</p>
+    <div class="cmd"><span class="p">$</span><code>curl -fsSL https://github.com/sk1tzwzd/parasiite/releases/latest/download/install.sh | sudo bash</code></div>
+    <div class="cta-row">
+      <a class="btn primary" href="docs.html">Documentation →</a>
+      <a class="btn" href="docs.html#exploits">Exploits</a>
+      <a class="btn" href="https://github.com/sk1tzwzd/parasiite" target="_blank" rel="noopener">★ Star on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>PARASIITE — self-hosted offensive security console. Authorized use only.</span>
+    <nav>
+      <a href="docs.html">Docs</a>
+      <a href="docs.html#exploits">Exploits</a>
+      <a href="https://github.com/sk1tzwzd/parasiite" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>
