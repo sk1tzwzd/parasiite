@@ -136,7 +136,7 @@ export default function AgentsPage() {
       <form onSubmit={register} className="card flex flex-wrap items-end gap-3 p-4">
         <label className="block min-w-[240px] flex-1 space-y-1.5">
           <span className="label">Agent URL (existing php beacon)</span>
-          <input className="input" value={regUrl} onChange={(e) => setRegUrl(e.target.value)} placeholder="https://site.com/vs-xxxx.php" />
+          <input className="input" value={regUrl} onChange={(e) => setRegUrl(e.target.value)} placeholder="https://site.com/px-xxxx.php" />
         </label>
         <label className="block min-w-[200px] flex-1 space-y-1.5">
           <span className="label">Agent token</span>

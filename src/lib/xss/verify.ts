@@ -50,8 +50,8 @@ export function buildAttemptPayloads(): Array<{ nonce: string; payload: string }
   const inline = `vs${randomBytes(6).toString("hex")}`;
   const event = `vs${randomBytes(6).toString("hex")}`;
   return [
-    { nonce: inline, payload: `<script>window.__vsxss=${JSON.stringify(inline)}</script>` },
-    { nonce: event, payload: `<img src=x onerror="window.__vsxss='${event}'">` },
+    { nonce: inline, payload: `<script>window.__pxxss=${JSON.stringify(inline)}</script>` },
+    { nonce: event, payload: `<img src=x onerror="window.__pxxss='${event}'">` },
   ];
 }
 
@@ -91,7 +91,7 @@ export async function verifyStoredXss(input: {
   if (!browserUrl) return { stored: false, executed: false, nonce: "", findingId: null, note: "Browser worker is not configured (BROWSER_CDP_URL)." };
 
   const nonce = `vs${randomBytes(6).toString("hex")}`;
-  const payload = `<script>window.__vsxss='${nonce}'</script>`;
+  const payload = `<script>window.__pxxss='${nonce}'</script>`;
 
   // Submit once over HTTP; redirects are revalidated on every hop.
   let current = submit;
@@ -137,9 +137,9 @@ export async function verifyStoredXss(input: {
       const policy = response?.headers()["content-security-policy"];
       if (typeof policy === "string") csp = policy.slice(0, 400);
       await page
-        .waitForFunction((marker) => (window as unknown as { __vsxss?: string }).__vsxss === marker, { timeout: 1_500 }, nonce)
+        .waitForFunction((marker) => (window as unknown as { __pxxss?: string }).__pxxss === marker, { timeout: 1_500 }, nonce)
         .catch(() => null);
-      executed = (await page.evaluate(() => (window as unknown as { __vsxss?: string }).__vsxss ?? null)) === nonce;
+      executed = (await page.evaluate(() => (window as unknown as { __pxxss?: string }).__pxxss ?? null)) === nonce;
     } finally {
       await page.close().catch(() => null);
     }
@@ -162,7 +162,7 @@ export async function verifyStoredXss(input: {
           `Submit URL: ${submit.toString()}`,
           `View URL: ${view.toString()}`,
           `Parameter: ${input.param}`,
-          `Execution proof: window.__vsxss === ${nonce}`,
+          `Execution proof: window.__pxxss === ${nonce}`,
           csp ? `CSP: ${csp}` : "CSP: none advertised",
           "No cookies, storage or credentials were read; non-same-origin requests were blocked.",
         ].join("\n").slice(0, 4_000),
@@ -227,9 +227,9 @@ export async function verifyReflectedXss(input: {  url: string;
 
         // Event-driven payloads (img onerror) need a bounded chance to fire.
         await page
-          .waitForFunction((nonce) => (window as unknown as { __vsxss?: string }).__vsxss === nonce, { timeout: 1_500 }, attempt.nonce)
+          .waitForFunction((nonce) => (window as unknown as { __pxxss?: string }).__pxxss === nonce, { timeout: 1_500 }, attempt.nonce)
           .catch(() => null);
-        const observed = await page.evaluate(() => (window as unknown as { __vsxss?: string }).__vsxss ?? null);
+        const observed = await page.evaluate(() => (window as unknown as { __pxxss?: string }).__pxxss ?? null);
         const content = await page.content();
         const reflectedRaw = content.includes(attempt.nonce);
         attempts.push({ nonce: attempt.nonce, payload: attempt.payload, executed: observed === attempt.nonce, reflectedRaw });
@@ -251,7 +251,7 @@ export async function verifyReflectedXss(input: {  url: string;
     const evidence = [
       `Reflected XSS executes at ${parsed.toString()} [${input.param}]`,
       `Payload: ${winning.payload}`,
-      `Execution proof: window.__vsxss === ${winning.nonce} (fresh nonce returned by inline JS)`,
+      `Execution proof: window.__pxxss === ${winning.nonce} (fresh nonce returned by inline JS)`,
       `Raw reflection observed in DOM: ${winning.reflectedRaw ? "yes" : "no"}`,
       csp ? `CSP: ${csp}` : "CSP: none advertised",
       "No cookies, storage or credentials were read; all non-same-origin requests were blocked.",
