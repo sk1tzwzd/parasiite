@@ -8,6 +8,8 @@
 
 Works on any fresh Linux box with Docker. No account, no SaaS, no per-seat limits. Bring your own domain or use the server address.
 
+**Site:** [sk1tzwzd.github.io/parasiite](https://sk1tzwzd.github.io/parasiite/) · **Docs:** [full guide](https://sk1tzwzd.github.io/parasiite/docs.html) · **Exploits:** [connectors & modules](https://sk1tzwzd.github.io/parasiite/docs.html#exploits)
+
 ---
 
 ## What it does
