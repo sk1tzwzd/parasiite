@@ -249,6 +249,28 @@ LOOT     3 credentials sealed · dump 112 KB
         </div>
       </section>
 
+      {/* Screens */}
+      <section id="screens" className="px-5 pb-20">
+        <div className="mx-auto max-w-6xl">
+          <p className="eyebrow">Inside the console</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">Every screen, real data</h2>
+          <p className="mt-3 max-w-2xl text-sm text-[var(--muted)]">
+            Dashboard, scan evidence, the exploit reference and the encrypted credential inventory — exactly what you get after the
+            installer finishes.
+          </p>
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/shots/dashboard.png" alt="PARASIITE dashboard" loading="lazy" className="rounded-xl border" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/shots/scan-detail.png" alt="Scan detail with evidence-backed findings" loading="lazy" className="rounded-xl border" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/shots/exploits.png" alt="Exploits and connectors reference" loading="lazy" className="rounded-xl border" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/shots/credentials.png" alt="Encrypted credential inventory" loading="lazy" className="rounded-xl border" />
+          </div>
+        </div>
+      </section>
+
       {/* Why */}
       <section id="why" className="px-5 pb-20">
         <div className="mx-auto max-w-6xl">

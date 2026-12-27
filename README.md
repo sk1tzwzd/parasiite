@@ -12,6 +12,16 @@ Works on any fresh Linux box with Docker. No account, no SaaS, no per-seat limit
 
 ---
 
+## Screens
+
+| Dashboard | Scan detail |
+|---|---|
+| ![Dashboard](docs/shots/dashboard.png) | ![Scan detail](docs/shots/scan-detail.png) |
+| **Exploits & connectors** | **Credentials** |
+| ![Exploits](docs/shots/exploits.png) | ![Credentials](docs/shots/credentials.png) |
+
+---
+
 ## What it does
 
 | Area | What you get |
